@@ -1,0 +1,93 @@
+import Foundation
+import SwiftUI
+
+@MainActor
+final class LocalizationStore: ObservableObject {
+    @Published var language: AppLanguage = .system
+
+    func text(_ key: String) -> String {
+        let table: [String: [String: String]] = [
+            "app.name": ["en": "SwiftVibe", "zh-Hans": "SwiftVibe"],
+            "app.subtitle": [
+                "en": "Path Manager",
+                "zh-Hans": "路径管理"
+            ],
+            "kind.project": ["en": "Project", "zh-Hans": "项目"],
+            "kind.workspace": ["en": "Workspace", "zh-Hans": "工作区"],
+            "nav.library": ["en": "Library", "zh-Hans": "库"],
+            "nav.tags": ["en": "Tags", "zh-Hans": "标签"],
+            "nav.settings": ["en": "Settings", "zh-Hans": "设置"],
+            "tag.all": ["en": "All", "zh-Hans": "全部"],
+            "action.add": ["en": "Add", "zh-Hans": "添加"],
+            "action.edit": ["en": "Edit", "zh-Hans": "编辑"],
+            "action.delete": ["en": "Delete", "zh-Hans": "删除"],
+            "action.open": ["en": "Open", "zh-Hans": "打开"],
+            "action.open.terminal": ["en": "Open in Terminal", "zh-Hans": "在终端打开"],
+            "action.open.finder": ["en": "Reveal in Finder", "zh-Hans": "在 Finder 中显示"],
+            "action.scan.terminals": ["en": "Scan Terminals", "zh-Hans": "扫描终端"],
+            "action.add.terminal": ["en": "Add Terminal Manually", "zh-Hans": "手动添加终端"],
+            "action.set.default": ["en": "Set Default", "zh-Hans": "设为默认"],
+            "action.save": ["en": "Save", "zh-Hans": "保存"],
+            "action.cancel": ["en": "Cancel", "zh-Hans": "取消"],
+            "action.choose.folder": ["en": "Choose Folder", "zh-Hans": "选择文件夹"],
+            "action.show.window": ["en": "Show Main Window", "zh-Hans": "显示主窗口"],
+            "action.quit": ["en": "Quit", "zh-Hans": "退出"],
+            "empty.entries": [
+                "en": "No paths yet. Add a project or workspace path to get started.",
+                "zh-Hans": "还没有路径。添加项目或工作区路径开始使用。"
+            ],
+            "field.name": ["en": "Name", "zh-Hans": "名称"],
+            "field.path": ["en": "Path", "zh-Hans": "路径"],
+            "field.notes": ["en": "Notes", "zh-Hans": "备注"],
+            "field.kind": ["en": "Type", "zh-Hans": "类型"],
+            "field.tags": ["en": "Tags (comma separated)", "zh-Hans": "标签（逗号分隔）"],
+            "settings.general": ["en": "General", "zh-Hans": "通用"],
+            "settings.appearance": ["en": "Appearance", "zh-Hans": "外观"],
+            "settings.terminals": ["en": "Terminals", "zh-Hans": "终端"],
+            "settings.theme": ["en": "Theme", "zh-Hans": "主题"],
+            "settings.theme.system": ["en": "System", "zh-Hans": "跟随系统"],
+            "settings.theme.light": ["en": "Light", "zh-Hans": "浅色"],
+            "settings.theme.dark": ["en": "Dark", "zh-Hans": "深色"],
+            "settings.language": ["en": "Language", "zh-Hans": "语言"],
+            "settings.language.system": ["en": "System", "zh-Hans": "跟随系统"],
+            "settings.language.english": ["en": "English", "zh-Hans": "English"],
+            "settings.language.chinese": ["en": "简体中文", "zh-Hans": "简体中文"],
+            "settings.menubar": ["en": "Show menu bar icon", "zh-Hans": "显示菜单栏图标"],
+            "settings.default.terminal": ["en": "Default Terminal", "zh-Hans": "默认终端"],
+            "settings.scan.hint": [
+                "en": "Scan installed terminal apps, or add one manually for quick project open.",
+                "zh-Hans": "扫描已安装的终端应用，或手动指定，用于路径快速打开。"
+            ],
+            "status.git": ["en": "Git", "zh-Hans": "Git"],
+            "status.not.git": ["en": "Not a Git repo", "zh-Hans": "非 Git 仓库"],
+            "status.missing": ["en": "Path missing", "zh-Hans": "路径不存在"],
+            "status.branch": ["en": "Branch", "zh-Hans": "分支"],
+            "dialog.add.entry": ["en": "Add Path", "zh-Hans": "添加路径"],
+            "dialog.edit.entry": ["en": "Edit Path", "zh-Hans": "编辑路径"],
+            "dialog.add.terminal": ["en": "Add Terminal", "zh-Hans": "添加终端"],
+            "menu.recent": ["en": "Recent", "zh-Hans": "最近"],
+            "menu.no.recent": ["en": "No recent items", "zh-Hans": "暂无最近项"],
+            "badge.default": ["en": "Default", "zh-Hans": "默认"],
+            "badge.custom": ["en": "Custom", "zh-Hans": "自定义"]
+        ]
+
+        let lang = resolvedLanguageCode()
+        if let value = table[key]?[lang] {
+            return value
+        }
+        return table[key]?["en"] ?? key
+    }
+
+    private func resolvedLanguageCode() -> String {
+        switch language {
+        case .english:
+            return "en"
+        case .chinese:
+            return "zh-Hans"
+        case .system:
+            let preferred = Locale.preferredLanguages.first ?? "en"
+            if preferred.hasPrefix("zh") { return "zh-Hans" }
+            return "en"
+        }
+    }
+}
