@@ -25,6 +25,7 @@ final class AppStore: ObservableObject {
         var path: String
         var name: String
         var kind: PathKind
+        var tags: [String] = []
     }
 
     init() {
@@ -33,11 +34,16 @@ final class AppStore: ObservableObject {
         localization.language = loaded.settings.language
     }
 
+    /// Custom labels only (excludes type values).
     var allTags: [String] {
         var set = Set<String>()
         for entry in data.entries {
-            set.insert(entry.kind.rawValue)
-            entry.tags.forEach { set.insert($0) }
+            for tag in entry.tags {
+                let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { continue }
+                guard PathKind(rawValue: trimmed.lowercased()) == nil else { continue }
+                set.insert(trimmed)
+            }
         }
         return set.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
@@ -47,8 +53,11 @@ final class AppStore: ObservableObject {
             ($0.lastOpenedAt ?? $0.createdAt) > ($1.lastOpenedAt ?? $1.createdAt)
         }
 
+        if let kind = data.selectedKind {
+            list = list.filter { $0.kind == kind }
+        }
         if let tag = data.selectedTag, !tag.isEmpty {
-            list = list.filter { $0.kind.rawValue == tag || $0.tags.contains(tag) }
+            list = list.filter { $0.tags.contains(where: { $0.caseInsensitiveCompare(tag) == .orderedSame }) }
         }
 
         guard !searchText.isEmpty else { return list }
@@ -57,7 +66,8 @@ final class AppStore: ObservableObject {
             $0.name.lowercased().contains(q) ||
             $0.path.lowercased().contains(q) ||
             $0.notes.lowercased().contains(q) ||
-            $0.allTags.joined(separator: " ").lowercased().contains(q)
+            $0.tags.joined(separator: " ").lowercased().contains(q) ||
+            $0.kind.rawValue.lowercased().contains(q)
         }
     }
 
@@ -84,8 +94,23 @@ final class AppStore: ObservableObject {
         searchText = text
     }
 
+    func setSelectedKind(_ kind: PathKind?) {
+        mutate {
+            $0.selectedKind = kind
+        }
+    }
+
     func setSelectedTag(_ tag: String?) {
-        mutate { $0.selectedTag = tag }
+        mutate {
+            $0.selectedTag = tag
+        }
+    }
+
+    func clearFilters() {
+        mutate {
+            $0.selectedKind = nil
+            $0.selectedTag = nil
+        }
     }
 
     /// Open add sheet with a dropped (or otherwise provided) directory path.
@@ -102,18 +127,17 @@ final class AppStore: ObservableObject {
             return
         }
 
-        let resolvedKind: PathKind = {
-            if let kind { return kind }
-            if let selected = data.selectedTag, let fromTag = PathKind(rawValue: selected) {
-                return fromTag
-            }
-            return .project
-        }()
+        let resolvedKind = kind ?? data.selectedKind ?? .project
+        var draftTags: [String] = []
+        if let tag = data.selectedTag {
+            draftTags = [tag]
+        }
 
         pendingNewEntryDraft = EntryDraft(
             path: expanded,
             name: URL(fileURLWithPath: expanded).lastPathComponent,
-            kind: resolvedKind
+            kind: resolvedKind,
+            tags: draftTags
         )
     }
 

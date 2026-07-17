@@ -22,38 +22,48 @@ struct MainWindowView: View {
                 }
 
                 if destination == .library {
+                    Section(store.localization.text("nav.type")) {
+                        FilterRow(
+                            title: store.localization.text("filter.all.types"),
+                            systemImage: "square.stack",
+                            isSelected: store.data.selectedKind == nil
+                        ) {
+                            store.setSelectedKind(nil)
+                        }
+
+                        ForEach(PathKind.allCases) { kind in
+                            FilterRow(
+                                title: store.localization.text(kind.displayKey),
+                                systemImage: kind.systemImage,
+                                isSelected: store.data.selectedKind == kind
+                            ) {
+                                store.setSelectedKind(kind)
+                            }
+                        }
+                    }
+
                     Section(store.localization.text("nav.tags")) {
-                        TagFilterRow(
-                            title: store.localization.text("tag.all"),
+                        FilterRow(
+                            title: store.localization.text("filter.all.tags"),
                             systemImage: "line.3.horizontal.decrease.circle",
                             isSelected: store.data.selectedTag == nil
                         ) {
                             store.setSelectedTag(nil)
                         }
 
-                        TagFilterRow(
-                            title: store.localization.text("kind.project"),
-                            systemImage: PathKind.project.systemImage,
-                            isSelected: store.data.selectedTag == PathKind.project.rawValue
-                        ) {
-                            store.setSelectedTag(PathKind.project.rawValue)
-                        }
-
-                        TagFilterRow(
-                            title: store.localization.text("kind.workspace"),
-                            systemImage: PathKind.workspace.systemImage,
-                            isSelected: store.data.selectedTag == PathKind.workspace.rawValue
-                        ) {
-                            store.setSelectedTag(PathKind.workspace.rawValue)
-                        }
-
-                        ForEach(customTags, id: \.self) { tag in
-                            TagFilterRow(
-                                title: tag,
-                                systemImage: "tag",
-                                isSelected: store.data.selectedTag == tag
-                            ) {
-                                store.setSelectedTag(tag)
+                        if store.allTags.isEmpty {
+                            Text(store.localization.text("tags.empty"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ForEach(store.allTags, id: \.self) { tag in
+                                FilterRow(
+                                    title: tag,
+                                    systemImage: "tag",
+                                    isSelected: store.data.selectedTag?.caseInsensitiveCompare(tag) == .orderedSame
+                                ) {
+                                    store.setSelectedTag(tag)
+                                }
                             }
                         }
                     }
@@ -131,16 +141,13 @@ struct MainWindowView: View {
         )) { presentation in
             EntryEditorView(
                 presentation: presentation,
+                selectedKind: store.data.selectedKind,
                 selectedTag: store.data.selectedTag
             )
             .environmentObject(store)
         }
         .frame(minWidth: 900, minHeight: 560)
         .preferredColorScheme(store.data.settings.theme.colorScheme)
-    }
-
-    private var customTags: [String] {
-        store.allTags.filter { $0 != PathKind.project.rawValue && $0 != PathKind.workspace.rawValue }
     }
 
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
@@ -165,7 +172,6 @@ struct MainWindowView: View {
                 }()
 
                 guard let url else { return }
-                // Security-scoped access not required for local Finder drops of directories.
                 DispatchQueue.main.async {
                     self.store.handleDroppedURLs([url])
                 }
@@ -175,7 +181,7 @@ struct MainWindowView: View {
     }
 }
 
-private struct TagFilterRow: View {
+private struct FilterRow: View {
     let title: String
     let systemImage: String
     let isSelected: Bool

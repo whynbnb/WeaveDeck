@@ -24,7 +24,7 @@ struct EntryEditorView: View {
     @State private var name: String
     @State private var path: String
     @State private var kind: PathKind
-    @State private var tagsText: String
+    @State private var tags: [String]
     @State private var notes: String
 
     private var isEditing: Bool {
@@ -32,30 +32,35 @@ struct EntryEditorView: View {
         return false
     }
 
-    init(presentation: EntryEditorPresentation, selectedTag: String? = nil) {
+    init(
+        presentation: EntryEditorPresentation,
+        selectedKind: PathKind? = nil,
+        selectedTag: String? = nil
+    ) {
         self.mode = presentation
         switch presentation {
         case .edit(let entry):
             _name = State(initialValue: entry.name)
             _path = State(initialValue: entry.path)
             _kind = State(initialValue: entry.kind)
-            _tagsText = State(initialValue: entry.tags.joined(separator: ", "))
+            _tags = State(initialValue: entry.tags)
             _notes = State(initialValue: entry.notes)
         case .add(let draft):
             if let draft {
                 _name = State(initialValue: draft.name)
                 _path = State(initialValue: draft.path)
                 _kind = State(initialValue: draft.kind)
-            } else if let selectedTag, let kindFromTag = PathKind(rawValue: selectedTag) {
-                _name = State(initialValue: "")
-                _path = State(initialValue: "")
-                _kind = State(initialValue: kindFromTag)
+                _tags = State(initialValue: draft.tags)
             } else {
                 _name = State(initialValue: "")
                 _path = State(initialValue: "")
-                _kind = State(initialValue: .project)
+                _kind = State(initialValue: selectedKind ?? .project)
+                if let selectedTag {
+                    _tags = State(initialValue: [selectedTag])
+                } else {
+                    _tags = State(initialValue: [])
+                }
             }
-            _tagsText = State(initialValue: "")
             _notes = State(initialValue: "")
         }
     }
@@ -91,8 +96,12 @@ struct EntryEditorView: View {
             }
 
             labeled(store.localization.text("field.tags")) {
-                TextField("", text: $tagsText)
-                    .textFieldStyle(.roundedBorder)
+                TagEditorView(
+                    tags: $tags,
+                    suggestions: store.allTags,
+                    placeholder: store.localization.text("tags.placeholder"),
+                    addTitle: store.localization.text("tags.add")
+                )
             }
 
             labeled(store.localization.text("field.notes")) {
@@ -119,7 +128,7 @@ struct EntryEditorView: View {
             }
         }
         .padding(24)
-        .frame(width: 500)
+        .frame(width: 520)
     }
 
     private func labeled<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -145,10 +154,9 @@ struct EntryEditorView: View {
     }
 
     private func save() {
-        let tags = tagsText
-            .split(separator: ",")
+        let cleanTags = tags
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && $0 != PathKind.project.rawValue && $0 != PathKind.workspace.rawValue }
+            .filter { !$0.isEmpty && PathKind(rawValue: $0.lowercased()) == nil }
 
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -157,7 +165,7 @@ struct EntryEditorView: View {
             existing.name = cleanName
             existing.path = path
             existing.kind = kind
-            existing.tags = tags
+            existing.tags = cleanTags
             existing.notes = notes
             store.updateEntry(existing)
         case .add:
@@ -166,7 +174,7 @@ struct EntryEditorView: View {
                     name: cleanName,
                     path: path,
                     kind: kind,
-                    tags: tags,
+                    tags: cleanTags,
                     notes: notes
                 )
             )

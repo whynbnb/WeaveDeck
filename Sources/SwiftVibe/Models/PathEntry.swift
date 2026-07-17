@@ -62,8 +62,4 @@ struct PathEntry: Identifiable, Codable, Hashable {
     var displayPath: String {
         path.replacingOccurrences(of: NSHomeDirectory(), with: "~")
     }
-
-    var allTags: [String] {
-        [kind.rawValue] + tags
-    }
 }

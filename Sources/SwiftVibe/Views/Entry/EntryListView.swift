@@ -58,6 +58,7 @@ struct EntryListView: View {
         .sheet(item: $editor) { presentation in
             EntryEditorView(
                 presentation: presentation,
+                selectedKind: store.data.selectedKind,
                 selectedTag: store.data.selectedTag
             )
             .environmentObject(store)
@@ -65,16 +66,17 @@ struct EntryListView: View {
     }
 
     private var listTitle: String {
-        if let tag = store.data.selectedTag {
-            if tag == PathKind.project.rawValue {
-                return store.localization.text("kind.project")
-            }
-            if tag == PathKind.workspace.rawValue {
-                return store.localization.text("kind.workspace")
-            }
-            return tag
+        var parts: [String] = []
+        if let kind = store.data.selectedKind {
+            parts.append(store.localization.text(kind.displayKey))
         }
-        return store.localization.text("nav.library")
+        if let tag = store.data.selectedTag {
+            parts.append(tag)
+        }
+        if parts.isEmpty {
+            return store.localization.text("nav.library")
+        }
+        return parts.joined(separator: " · ")
     }
 }
 

@@ -104,6 +104,7 @@ enum PersistenceService {
             entries: entries,
             settings: legacy.settings ?? .default,
             selectedEntryID: legacy.selectedProjectID,
+            selectedKind: nil,
             selectedTag: nil
         )
     }

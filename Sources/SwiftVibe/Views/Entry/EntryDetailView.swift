@@ -35,7 +35,11 @@ private struct EntryDetailContent: View {
                                 .textSelection(.enabled)
                         }
                         if !entry.tags.isEmpty {
-                            FlowTags(tags: entry.tags)
+                            FlowLayout(spacing: 6) {
+                                ForEach(entry.tags, id: \.self) { tag in
+                                    TagChip(text: tag)
+                                }
+                            }
                         }
                     }
                     Spacer()
@@ -59,7 +63,10 @@ private struct EntryDetailContent: View {
 
                 GroupBox {
                     VStack(alignment: .leading, spacing: 10) {
-                        infoRow(store.localization.text("field.kind"), value: store.localization.text(entry.kind.displayKey))
+                        infoRow(
+                            store.localization.text("field.kind"),
+                            value: store.localization.text(entry.kind.displayKey)
+                        )
                         if !entry.path.isEmpty {
                             infoRow(
                                 store.localization.text("status.git"),
@@ -99,22 +106,5 @@ private struct EntryDetailContent: View {
             Spacer()
         }
         .font(.system(size: 13))
-    }
-}
-
-private struct FlowTags: View {
-    let tags: [String]
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(tags, id: \.self) { tag in
-                Text(tag)
-                    .font(.caption)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color.secondary.opacity(0.12))
-                    .clipShape(Capsule())
-            }
-        }
     }
 }
