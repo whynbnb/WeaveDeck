@@ -85,7 +85,27 @@ final class LocalizationStore: ObservableObject {
             "menu.recent": ["en": "Recent", "zh-Hans": "最近"],
             "menu.no.recent": ["en": "No recent items", "zh-Hans": "暂无最近项"],
             "badge.default": ["en": "Default", "zh-Hans": "默认"],
-            "badge.custom": ["en": "Custom", "zh-Hans": "自定义"]
+            "badge.custom": ["en": "Custom", "zh-Hans": "自定义"],
+            "workspace.contents": ["en": "Contents", "zh-Hans": "内容"],
+            "workspace.scanning": ["en": "Scanning folder…", "zh-Hans": "正在扫描文件夹…"],
+            "workspace.refresh": ["en": "Refresh", "zh-Hans": "刷新"],
+            "workspace.empty": ["en": "This workspace folder is empty.", "zh-Hans": "该工作区目录为空。"],
+            "workspace.truncated": ["en": "truncated", "zh-Hans": "已截断"],
+            "workspace.item.info": ["en": "Item Info", "zh-Hans": "项目信息"],
+            "workspace.item.none": ["en": "Select a file or folder", "zh-Hans": "选择一个文件或文件夹"],
+            "workspace.item.type": ["en": "Type", "zh-Hans": "类型"],
+            "workspace.item.file": ["en": "File", "zh-Hans": "文件"],
+            "workspace.item.folder": ["en": "Folder", "zh-Hans": "文件夹"],
+            "workspace.item.size": ["en": "Size", "zh-Hans": "大小"],
+            "workspace.item.modified": ["en": "Modified", "zh-Hans": "修改时间"],
+            "workspace.item.extension": ["en": "Extension", "zh-Hans": "扩展名"],
+            "workspace.item.children": ["en": "Children", "zh-Hans": "子项数"],
+            "detail.repo": ["en": "Repository", "zh-Hans": "仓库信息"],
+            "detail.meta": ["en": "Details", "zh-Hans": "其他信息"],
+            "detail.git.repo": ["en": "Git Repository", "zh-Hans": "Git 仓库"],
+            "status.remote": ["en": "Remote", "zh-Hans": "远程"],
+            "status.last.commit": ["en": "Last Commit", "zh-Hans": "最近提交"],
+            "status.working.tree": ["en": "Working Tree", "zh-Hans": "工作区状态"]
         ]
 
         let lang = resolvedLanguageCode()

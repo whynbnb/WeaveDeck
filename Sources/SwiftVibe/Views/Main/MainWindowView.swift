@@ -69,7 +69,7 @@ struct MainWindowView: View {
                     }
                 }
             }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 260)
+            .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 240)
             .navigationTitle(store.localization.text("app.name"))
         } content: {
             Group {
@@ -80,7 +80,8 @@ struct MainWindowView: View {
                     SettingsView()
                 }
             }
-            .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 440)
+            // Fixed middle column width so project/workspace switches don't reflow.
+            .navigationSplitViewColumnWidth(min: 300, ideal: 320, max: 340)
         } detail: {
             Group {
                 if destination == .settings {
@@ -92,8 +93,9 @@ struct MainWindowView: View {
                     EntryDetailView()
                 }
             }
-            .navigationSplitViewColumnWidth(min: 360, ideal: 520)
+            .navigationSplitViewColumnWidth(min: 420, ideal: 560, max: 900)
         }
+        .navigationSplitViewStyle(.balanced)
         .searchable(
             text: Binding(
                 get: { store.searchText },

@@ -1,0 +1,181 @@
+import AppKit
+import SwiftUI
+
+/// File/folder tree for an entry path. Shows children of root directly (no extra root node).
+struct WorkspaceBrowserView: View {
+    @EnvironmentObject private var store: AppStore
+    let rootPath: String
+    @Binding var selectedNode: FileSystemNode?
+
+    @State private var scanResult: FileSystemScanResult?
+    @State private var isLoading = false
+    @State private var loadError: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            toolbar
+            Divider()
+            content
+        }
+        .task(id: rootPath) {
+            selectedNode = nil
+            await load(force: true)
+        }
+    }
+
+    private var toolbar: some View {
+        HStack(spacing: 8) {
+            Text(store.localization.text("workspace.contents"))
+                .font(.subheadline.weight(.semibold))
+            Spacer()
+            if isLoading {
+                ProgressView()
+                    .controlSize(.small)
+            } else if let scanResult {
+                Text(summaryText(scanResult))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Button {
+                Task { await load(force: true) }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+            .buttonStyle(.borderless)
+            .help(store.localization.text("workspace.refresh"))
+            .disabled(isLoading || rootPath.isEmpty)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if rootPath.isEmpty {
+            placeholder(store.localization.text("status.missing"))
+        } else if let loadError {
+            placeholder(loadError)
+        } else if isLoading && scanResult == nil {
+            VStack(spacing: 8) {
+                ProgressView()
+                Text(store.localization.text("workspace.scanning"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let nodes = scanResult?.nodes, !nodes.isEmpty {
+            // Direct children of root — no synthetic root folder row.
+            List {
+                OutlineGroup(nodes, children: \.childrenOptional) { node in
+                    Button {
+                        selectedNode = node
+                    } label: {
+                        Label {
+                            Text(node.name)
+                                .lineLimit(1)
+                                .foregroundStyle(
+                                    selectedNode?.id == node.id ? Color.accentColor : Color.primary
+                                )
+                        } icon: {
+                            Image(systemName: node.systemImage)
+                                .foregroundStyle(node.isDirectory ? Color.accentColor : Color.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(
+                        selectedNode?.id == node.id
+                            ? Color.accentColor.opacity(0.12)
+                            : Color.clear
+                    )
+                    .contextMenu {
+                        Button(store.localization.text("action.open.finder")) {
+                            reveal(node)
+                        }
+                        if node.isDirectory {
+                            Button(store.localization.text("action.open.terminal")) {
+                                openTerminal(at: node.path)
+                            }
+                        }
+                    }
+                }
+            }
+            .listStyle(.sidebar)
+        } else {
+            placeholder(store.localization.text("workspace.empty"))
+        }
+    }
+
+    private func placeholder(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func summaryText(_ result: FileSystemScanResult) -> String {
+        var parts = [
+            "\(result.totalDirectories) \(store.localization.text("workspace.item.folder"))",
+            "\(result.totalFiles) \(store.localization.text("workspace.item.file"))"
+        ]
+        if result.truncated {
+            parts.append(store.localization.text("workspace.truncated"))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func load(force: Bool) async {
+        if !force, scanResult != nil { return }
+        guard !rootPath.isEmpty else {
+            scanResult = nil
+            return
+        }
+        isLoading = true
+        loadError = nil
+        let path = rootPath
+        let result = await Task.detached(priority: .utility) {
+            DirectoryScanner.scan(rootPath: path)
+        }.value
+        scanResult = result
+        if let selected = selectedNode {
+            selectedNode = findNode(id: selected.id, in: result.nodes)
+        }
+        isLoading = false
+        if !FileManager.default.fileExists(atPath: (path as NSString).expandingTildeInPath) {
+            loadError = store.localization.text("status.missing")
+        }
+    }
+
+    private func findNode(id: String, in nodes: [FileSystemNode]) -> FileSystemNode? {
+        for node in nodes {
+            if node.id == id { return node }
+            if let found = findNode(id: id, in: node.children) { return found }
+        }
+        return nil
+    }
+
+    private func reveal(_ node: FileSystemNode) {
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: node.path)])
+    }
+
+    private func openTerminal(at path: String) {
+        let terminal = store.defaultTerminal
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try TerminalLauncher.open(path: path, with: terminal)
+                }.value
+            } catch {
+                store.showToast(error.localizedDescription)
+            }
+        }
+    }
+}
+
+private extension FileSystemNode {
+    var childrenOptional: [FileSystemNode]? {
+        isDirectory ? children : nil
+    }
+}
