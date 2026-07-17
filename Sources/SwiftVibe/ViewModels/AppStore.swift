@@ -34,18 +34,40 @@ final class AppStore: ObservableObject {
         localization.language = loaded.settings.language
     }
 
-    /// Custom labels only (excludes type values).
-    var allTags: [String] {
-        var set = Set<String>()
+    struct TagCount: Equatable {
+        let tag: String
+        let count: Int
+    }
+
+    /// Custom labels with usage counts (excludes type values). Sorted by count desc, then name.
+    var tagCounts: [TagCount] {
+        var map: [String: Int] = [:]
+        var display: [String: String] = [:]
         for entry in data.entries {
             for tag in entry.tags {
                 let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !trimmed.isEmpty else { continue }
                 guard PathKind(rawValue: trimmed.lowercased()) == nil else { continue }
-                set.insert(trimmed)
+                let key = trimmed.lowercased()
+                map[key, default: 0] += 1
+                if display[key] == nil { display[key] = trimmed }
             }
         }
-        return set.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        return map
+            .map { TagCount(tag: display[$0.key] ?? $0.key, count: $0.value) }
+            .sorted {
+                if $0.count != $1.count { return $0.count > $1.count }
+                return $0.tag.localizedCaseInsensitiveCompare($1.tag) == .orderedAscending
+            }
+    }
+
+    /// Custom labels only (excludes type values).
+    var allTags: [String] {
+        tagCounts.map(\.tag)
+    }
+
+    func count(forKind kind: PathKind) -> Int {
+        data.entries.filter { $0.kind == kind }.count
     }
 
     var filteredEntries: [PathEntry] {
