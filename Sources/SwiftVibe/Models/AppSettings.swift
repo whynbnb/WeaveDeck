@@ -50,6 +50,12 @@ struct AppSettings: Codable, Equatable {
     var showMenuBarIcon: Bool
     var launchAtLogin: Bool
     var recentLimit: Int
+    /// Master switch for herdr integration.
+    var herdrEnabled: Bool
+    /// Optional absolute path to herdr binary; empty = auto-detect.
+    var herdrPath: String
+    /// Use `herdr --session <entry-name>` for reattachable sessions.
+    var herdrUseNamedSession: Bool
 
     static let `default` = AppSettings(
         theme: .system,
@@ -58,6 +64,53 @@ struct AppSettings: Codable, Equatable {
         terminals: [],
         showMenuBarIcon: true,
         launchAtLogin: false,
-        recentLimit: 8
+        recentLimit: 8,
+        herdrEnabled: true,
+        herdrPath: "",
+        herdrUseNamedSession: true
     )
+
+    enum CodingKeys: String, CodingKey {
+        case theme, language, defaultTerminalID, terminals
+        case showMenuBarIcon, launchAtLogin, recentLimit
+        case herdrEnabled, herdrPath, herdrUseNamedSession
+    }
+
+    init(
+        theme: AppTheme,
+        language: AppLanguage,
+        defaultTerminalID: UUID?,
+        terminals: [TerminalApp],
+        showMenuBarIcon: Bool,
+        launchAtLogin: Bool,
+        recentLimit: Int,
+        herdrEnabled: Bool,
+        herdrPath: String,
+        herdrUseNamedSession: Bool
+    ) {
+        self.theme = theme
+        self.language = language
+        self.defaultTerminalID = defaultTerminalID
+        self.terminals = terminals
+        self.showMenuBarIcon = showMenuBarIcon
+        self.launchAtLogin = launchAtLogin
+        self.recentLimit = recentLimit
+        self.herdrEnabled = herdrEnabled
+        self.herdrPath = herdrPath
+        self.herdrUseNamedSession = herdrUseNamedSession
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        theme = try c.decodeIfPresent(AppTheme.self, forKey: .theme) ?? .system
+        language = try c.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
+        defaultTerminalID = try c.decodeIfPresent(UUID.self, forKey: .defaultTerminalID)
+        terminals = try c.decodeIfPresent([TerminalApp].self, forKey: .terminals) ?? []
+        showMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? true
+        launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
+        recentLimit = try c.decodeIfPresent(Int.self, forKey: .recentLimit) ?? 8
+        herdrEnabled = try c.decodeIfPresent(Bool.self, forKey: .herdrEnabled) ?? true
+        herdrPath = try c.decodeIfPresent(String.self, forKey: .herdrPath) ?? ""
+        herdrUseNamedSession = try c.decodeIfPresent(Bool.self, forKey: .herdrUseNamedSession) ?? true
+    }
 }

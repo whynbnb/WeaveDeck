@@ -20,8 +20,18 @@ struct MenuBarView: View {
                 Text(store.localization.text("menu.no.recent"))
             } else {
                 ForEach(store.recentEntries) { entry in
-                    Button("\(entry.name) [\(store.localization.text(entry.kind.displayKey))]") {
-                        store.openEntry(entry)
+                    Menu(entry.name) {
+                        Button(store.localization.text("action.open.terminal")) {
+                            store.openEntry(entry)
+                        }
+                        if store.isHerdrActive {
+                            Button(store.localization.text("action.open.herdr")) {
+                                store.openInHerdr(entry)
+                            }
+                        }
+                        Button(store.localization.text("action.open.finder")) {
+                            store.openInFinder(entry)
+                        }
                     }
                 }
             }

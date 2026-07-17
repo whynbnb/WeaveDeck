@@ -237,6 +237,62 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// Open entry in herdr: focus/create workspace on running server, else launch TUI.
+    func openInHerdr(_ entry: PathEntry) {
+        guard isHerdrActive else {
+            showToast(localization.text("settings.herdr.status.missing"))
+            return
+        }
+        guard !entry.path.isEmpty else {
+            showToast(localization.text("status.missing"))
+            return
+        }
+        let terminal = defaultTerminal
+        let path = entry.path
+        let name = entry.name
+        let id = entry.id
+        let binary = data.settings.herdrPath
+        let session: String? = data.settings.herdrUseNamedSession ? name : nil
+        let L = localization
+
+        Task {
+            do {
+                let result = try await Task.detached(priority: .userInitiated) {
+                    try HerdrLauncher.open(
+                        path: path,
+                        label: name,
+                        sessionName: session,
+                        herdrBinary: binary.isEmpty ? nil : binary,
+                        terminal: terminal
+                    )
+                }.value
+                markOpened(entryID: id)
+                switch result {
+                case .focused(let ws):
+                    showToast(L.text("herdr.focused") + ": \(name) (\(ws))")
+                case .created(let ws):
+                    showToast(L.text("herdr.created") + ": \(name) (\(ws))")
+                case .launchedTUI:
+                    showToast(L.text("action.open.herdr") + ": \(name)")
+                }
+            } catch {
+                showToast(error.localizedDescription)
+            }
+        }
+    }
+
+    /// Binary exists on disk (configured path or auto-detect).
+    var isHerdrAvailable: Bool {
+        HerdrLauncher.isAvailable(
+            configuredPath: data.settings.herdrPath.isEmpty ? nil : data.settings.herdrPath
+        )
+    }
+
+    /// Feature is usable: switch on + binary found.
+    var isHerdrActive: Bool {
+        data.settings.herdrEnabled && isHerdrAvailable
+    }
+
     func openInFinder(_ entry: PathEntry) {
         guard !entry.path.isEmpty else { return }
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: entry.path)])

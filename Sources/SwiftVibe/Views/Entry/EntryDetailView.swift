@@ -123,6 +123,18 @@ private struct EntryDetailContent: View {
                 .buttonStyle(.borderless)
                 .help(store.localization.text("action.open.terminal"))
                 .disabled(entry.path.isEmpty)
+
+                if store.isHerdrActive {
+                    Button {
+                        store.openInHerdr(entry)
+                    } label: {
+                        Image(systemName: "rectangle.split.3x1")
+                            .frame(width: 28, height: 28)
+                    }
+                    .buttonStyle(.borderless)
+                    .help(store.localization.text("action.open.herdr"))
+                    .disabled(entry.path.isEmpty)
+                }
             }
         }
         .padding(.horizontal, 16)

@@ -106,6 +106,37 @@ struct SettingsView: View {
             } header: {
                 Text(store.localization.text("settings.terminals"))
             }
+
+            Section(store.localization.text("settings.herdr")) {
+                Toggle(
+                    store.localization.text("settings.herdr.enable"),
+                    isOn: herdrEnabledBinding
+                )
+
+                Text(
+                    store.isHerdrAvailable
+                        ? store.localization.text("settings.herdr.status.ok")
+                        : store.localization.text("settings.herdr.status.missing")
+                )
+                .font(.caption)
+                .foregroundStyle(store.isHerdrAvailable ? Color.secondary : Color.orange)
+
+                if store.data.settings.herdrEnabled {
+                    Text(store.localization.text("settings.herdr.path.hint"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    TextField(store.localization.text("settings.herdr.path"), text: herdrPathBinding)
+                        .textFieldStyle(.roundedBorder)
+                        .disabled(!store.data.settings.herdrEnabled)
+
+                    Toggle(
+                        store.localization.text("settings.herdr.session"),
+                        isOn: herdrSessionBinding
+                    )
+                    .disabled(!store.isHerdrAvailable)
+                }
+            }
         }
         .formStyle(.grouped)
         .navigationTitle(store.localization.text("nav.settings"))
@@ -140,6 +171,27 @@ struct SettingsView: View {
         Binding(
             get: { store.data.settings.defaultTerminalID },
             set: { store.setDefaultTerminal($0) }
+        )
+    }
+
+    private var herdrEnabledBinding: Binding<Bool> {
+        Binding(
+            get: { store.data.settings.herdrEnabled },
+            set: { value in store.updateSettings { $0.herdrEnabled = value } }
+        )
+    }
+
+    private var herdrPathBinding: Binding<String> {
+        Binding(
+            get: { store.data.settings.herdrPath },
+            set: { value in store.updateSettings { $0.herdrPath = value } }
+        )
+    }
+
+    private var herdrSessionBinding: Binding<Bool> {
+        Binding(
+            get: { store.data.settings.herdrUseNamedSession },
+            set: { value in store.updateSettings { $0.herdrUseNamedSession = value } }
         )
     }
 }

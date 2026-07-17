@@ -27,6 +27,11 @@ struct EntryListView: View {
                                 Button(store.localization.text("action.open.terminal")) {
                                     store.openEntry(entry)
                                 }
+                                if store.isHerdrActive {
+                                    Button(store.localization.text("action.open.herdr")) {
+                                        store.openInHerdr(entry)
+                                    }
+                                }
                                 Button(store.localization.text("action.open.finder")) {
                                     store.openInFinder(entry)
                                 }
@@ -102,12 +107,23 @@ private struct EntryRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                Image(systemName: "terminal")
-                    .foregroundStyle(isSelected ? Color.white : Color.secondary)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: onOpen)
-                    .help(store.localization.text("action.open.terminal"))
+                HStack(spacing: 2) {
+                    Image(systemName: "terminal")
+                        .foregroundStyle(isSelected ? Color.white : Color.secondary)
+                        .frame(width: 26, height: 28)
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: onOpen)
+                        .help(store.localization.text("action.open.terminal"))
+
+                    if store.isHerdrActive {
+                        Image(systemName: "rectangle.split.3x1")
+                            .foregroundStyle(isSelected ? Color.white : Color.secondary)
+                            .frame(width: 26, height: 28)
+                            .contentShape(Rectangle())
+                            .onTapGesture { store.openInHerdr(entry) }
+                            .help(store.localization.text("action.open.herdr"))
+                    }
+                }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)

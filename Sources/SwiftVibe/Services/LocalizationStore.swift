@@ -29,7 +29,32 @@ final class LocalizationStore: ObservableObject {
             "action.delete": ["en": "Delete", "zh-Hans": "删除"],
             "action.open": ["en": "Open", "zh-Hans": "打开"],
             "action.open.terminal": ["en": "Open in Terminal", "zh-Hans": "在终端打开"],
+            "action.open.herdr": ["en": "Open in herdr", "zh-Hans": "在 herdr 中打开"],
             "action.open.finder": ["en": "Reveal in Finder", "zh-Hans": "在 Finder 中显示"],
+            "settings.herdr": ["en": "herdr", "zh-Hans": "herdr"],
+            "settings.herdr.enable": ["en": "Enable herdr", "zh-Hans": "启用 herdr"],
+            "settings.herdr.path": ["en": "herdr Path", "zh-Hans": "herdr 路径"],
+            "settings.herdr.path.hint": [
+                "en": "Leave empty to auto-detect (Homebrew / PATH).",
+                "zh-Hans": "留空则自动查找（Homebrew / PATH）。"
+            ],
+            "settings.herdr.session": [
+                "en": "Use named session (herdr --session)",
+                "zh-Hans": "使用命名会话（herdr --session）"
+            ],
+            "settings.herdr.status.ok": ["en": "herdr found", "zh-Hans": "已找到 herdr"],
+            "settings.herdr.status.missing": [
+                "en": "herdr not found — install: brew install herdr",
+                "zh-Hans": "未找到 herdr — 安装：brew install herdr"
+            ],
+            "herdr.focused": [
+                "en": "Focused herdr workspace",
+                "zh-Hans": "已切换到 herdr 工作区"
+            ],
+            "herdr.created": [
+                "en": "Created herdr workspace",
+                "zh-Hans": "已创建 herdr 工作区"
+            ],
             "action.scan.terminals": ["en": "Scan Terminals", "zh-Hans": "扫描终端"],
             "action.add.terminal": ["en": "Add Terminal Manually", "zh-Hans": "手动添加终端"],
             "action.set.default": ["en": "Set Default", "zh-Hans": "设为默认"],
