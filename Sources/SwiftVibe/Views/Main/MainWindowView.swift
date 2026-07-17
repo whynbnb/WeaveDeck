@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum SidebarItem: Hashable {
     case library
@@ -8,6 +9,7 @@ enum SidebarItem: Hashable {
 struct MainWindowView: View {
     @EnvironmentObject private var store: AppStore
     @State private var destination: SidebarItem = .library
+    @State private var isDropTargeted = false
 
     var body: some View {
         NavigationSplitView {
@@ -89,11 +91,44 @@ struct MainWindowView: View {
             ),
             prompt: "Search"
         )
+        .overlay {
+            if isDropTargeted {
+                ZStack {
+                    Color.accentColor.opacity(0.12)
+                    VStack(spacing: 10) {
+                        Image(systemName: "folder.badge.plus")
+                            .font(.system(size: 36, weight: .light))
+                        Text(store.localization.text("drop.hint"))
+                            .font(.headline)
+                    }
+                    .foregroundStyle(Color.accentColor)
+                    .padding(24)
+                    .background(.ultraThinMaterial)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+            }
+        }
         .overlay(alignment: .bottom) {
             if let toast = store.toastMessage {
                 ToastView(message: toast)
                     .padding(.bottom, 20)
             }
+        }
+        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+            handleDrop(providers)
+        }
+        .sheet(item: Binding(
+            get: { store.pendingNewEntryDraft },
+            set: { newValue in
+                if newValue == nil {
+                    store.clearPendingDraft()
+                }
+            }
+        )) { draft in
+            EntryEditorView(entry: nil, draft: draft)
+                .environmentObject(store)
         }
         .frame(minWidth: 900, minHeight: 560)
         .preferredColorScheme(store.data.settings.theme.colorScheme)
@@ -101,6 +136,37 @@ struct MainWindowView: View {
 
     private var customTags: [String] {
         store.allTags.filter { $0 != PathKind.project.rawValue && $0 != PathKind.workspace.rawValue }
+    }
+
+    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
+        let fileProviders = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !fileProviders.isEmpty else { return false }
+
+        destination = .library
+
+        for provider in fileProviders {
+            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                let url: URL? = {
+                    if let data = item as? Data {
+                        return URL(dataRepresentation: data, relativeTo: nil)
+                    }
+                    if let url = item as? URL {
+                        return url
+                    }
+                    if let str = item as? String {
+                        return URL(fileURLWithPath: str)
+                    }
+                    return nil
+                }()
+
+                guard let url else { return }
+                // Security-scoped access not required for local Finder drops of directories.
+                DispatchQueue.main.async {
+                    self.store.handleDroppedURLs([url])
+                }
+            }
+        }
+        return true
     }
 }
 

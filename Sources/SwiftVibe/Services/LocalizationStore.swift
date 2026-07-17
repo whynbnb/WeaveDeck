@@ -36,6 +36,18 @@ final class LocalizationStore: ObservableObject {
                 "en": "No paths yet. Add a project or workspace path to get started.",
                 "zh-Hans": "还没有路径。添加项目或工作区路径开始使用。"
             ],
+            "drop.hint": [
+                "en": "Drop folder to add",
+                "zh-Hans": "拖入文件夹以添加"
+            ],
+            "drop.invalid": [
+                "en": "Please drop a folder",
+                "zh-Hans": "请拖入文件夹"
+            ],
+            "drop.duplicate": [
+                "en": "This path is already added",
+                "zh-Hans": "该路径已添加"
+            ],
             "field.name": ["en": "Name", "zh-Hans": "名称"],
             "field.path": ["en": "Path", "zh-Hans": "路径"],
             "field.notes": ["en": "Notes", "zh-Hans": "备注"],

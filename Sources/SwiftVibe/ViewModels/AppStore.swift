@@ -9,6 +9,8 @@ final class AppStore: ObservableObject {
     @Published var toastMessage: String?
     @Published var gitInfoCache: [UUID: GitInfo] = [:]
     @Published var isScanningTerminals: Bool = false
+    /// When set, UI presents the add-entry sheet with path prefilled.
+    @Published var pendingNewEntryDraft: EntryDraft?
 
     let localization = LocalizationStore()
     private var persistTask: Task<Void, Never>?
@@ -16,6 +18,13 @@ final class AppStore: ObservableObject {
     struct GitInfo: Equatable {
         var branch: String?
         var status: String?
+    }
+
+    struct EntryDraft: Equatable, Identifiable {
+        let id = UUID()
+        var path: String
+        var name: String
+        var kind: PathKind
     }
 
     init() {
@@ -77,6 +86,51 @@ final class AppStore: ObservableObject {
 
     func setSelectedTag(_ tag: String?) {
         mutate { $0.selectedTag = tag }
+    }
+
+    /// Open add sheet with a dropped (or otherwise provided) directory path.
+    func beginAddEntry(path: String, kind: PathKind? = nil) {
+        let expanded = (path as NSString).expandingTildeInPath
+        var isDir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: expanded, isDirectory: &isDir), isDir.boolValue else {
+            showToast(localization.text("drop.invalid"))
+            return
+        }
+
+        if data.entries.contains(where: { $0.path == expanded }) {
+            showToast(localization.text("drop.duplicate"))
+            return
+        }
+
+        let resolvedKind: PathKind = {
+            if let kind { return kind }
+            if let selected = data.selectedTag, let fromTag = PathKind(rawValue: selected) {
+                return fromTag
+            }
+            return .project
+        }()
+
+        pendingNewEntryDraft = EntryDraft(
+            path: expanded,
+            name: URL(fileURLWithPath: expanded).lastPathComponent,
+            kind: resolvedKind
+        )
+    }
+
+    func clearPendingDraft() {
+        pendingNewEntryDraft = nil
+    }
+
+    func handleDroppedURLs(_ urls: [URL]) {
+        let directories = urls.filter { url in
+            var isDir: ObjCBool = false
+            return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue
+        }
+        guard let first = directories.first else {
+            showToast(localization.text("drop.invalid"))
+            return
+        }
+        beginAddEntry(path: first.path)
     }
 
     func selectEntry(_ id: UUID?) {

@@ -6,6 +6,7 @@ struct EntryEditorView: View {
     @Environment(\.dismiss) private var dismiss
 
     let entry: PathEntry?
+    var draft: AppStore.EntryDraft? = nil
 
     @State private var name = ""
     @State private var path = ""
@@ -62,8 +63,11 @@ struct EntryEditorView: View {
 
             HStack {
                 Spacer()
-                Button(store.localization.text("action.cancel")) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
+                Button(store.localization.text("action.cancel")) {
+                    store.clearPendingDraft()
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
                 Button(store.localization.text("action.save")) { save() }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
@@ -79,6 +83,10 @@ struct EntryEditorView: View {
                 kind = entry.kind
                 tagsText = entry.tags.joined(separator: ", ")
                 notes = entry.notes
+            } else if let draft {
+                name = draft.name
+                path = draft.path
+                kind = draft.kind
             } else if let selected = store.data.selectedTag,
                       let kindFromTag = PathKind(rawValue: selected) {
                 kind = kindFromTag
@@ -134,6 +142,7 @@ struct EntryEditorView: View {
                 )
             )
         }
+        store.clearPendingDraft()
         dismiss()
     }
 }
