@@ -2,7 +2,7 @@ import SwiftUI
 
 struct EntryListView: View {
     @EnvironmentObject private var store: AppStore
-    @State private var editor: EntryEditorPresentation?
+    @Binding var editor: EntryEditorPresentation?
 
     var body: some View {
         Group {
@@ -45,38 +45,6 @@ struct EntryListView: View {
                 }
             }
         }
-        .navigationTitle(listTitle)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    editor = .add(draft: nil)
-                } label: {
-                    Label(store.localization.text("action.add"), systemImage: "plus")
-                }
-            }
-        }
-        .sheet(item: $editor) { presentation in
-            EntryEditorView(
-                presentation: presentation,
-                selectedKind: store.data.selectedKind,
-                selectedTag: store.data.selectedTag
-            )
-            .environmentObject(store)
-        }
-    }
-
-    private var listTitle: String {
-        var parts: [String] = []
-        if let kind = store.data.selectedKind {
-            parts.append(store.localization.text(kind.displayKey))
-        }
-        if let tag = store.data.selectedTag {
-            parts.append(tag)
-        }
-        if parts.isEmpty {
-            return store.localization.text("nav.library")
-        }
-        return parts.joined(separator: " · ")
     }
 }
 
@@ -158,12 +126,8 @@ private struct EntryRow: View {
     }
 
     private var rowBackground: Color {
-        if isSelected {
-            return Color.accentColor
-        }
-        if isHovered {
-            return Color.primary.opacity(0.06)
-        }
+        if isSelected { return Color.accentColor }
+        if isHovered { return Color.primary.opacity(0.06) }
         return Color.clear
     }
 }

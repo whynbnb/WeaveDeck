@@ -4,26 +4,41 @@ import UniformTypeIdentifiers
 struct MainWindowView: View {
     @EnvironmentObject private var store: AppStore
     @State private var isDropTargeted = false
+    @State private var editor: EntryEditorPresentation?
 
     var body: some View {
         NavigationSplitView {
             sidebar
                 .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 240)
+                // Plain system title text — not a ToolbarItem (avoids liquid-glass capsule)
                 .navigationTitle(store.localization.text("app.name"))
         } content: {
-            EntryListView()
-                .navigationSplitViewColumnWidth(min: 300, ideal: 320, max: 340)
+            EntryListView(editor: $editor)
+                .navigationSplitViewColumnWidth(min: 300, ideal: 320, max: 360)
+                .navigationTitle(store.localization.text("app.name"))
+                .navigationBarBackButtonHidden(true)
         } detail: {
             EntryDetailView()
-                .navigationSplitViewColumnWidth(min: 420, ideal: 560, max: 900)
+                .navigationSplitViewColumnWidth(min: 420, ideal: 560, max: 1200)
+                .navigationTitle(store.localization.text("app.name"))
         }
         .navigationSplitViewStyle(.balanced)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    editor = .add(draft: nil)
+                } label: {
+                    Label(store.localization.text("action.add"), systemImage: "plus")
+                }
+            }
+        }
         .searchable(
             text: Binding(
                 get: { store.searchText },
                 set: { store.setSearchText($0) }
             ),
-            prompt: "Search"
+            placement: .toolbar,
+            prompt: Text(store.localization.text("search.placeholder"))
         )
         .overlay {
             if isDropTargeted {
@@ -53,16 +68,7 @@ struct MainWindowView: View {
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             handleDrop(providers)
         }
-        .sheet(item: Binding(
-            get: {
-                store.pendingNewEntryDraft.map { EntryEditorPresentation.add(draft: $0) }
-            },
-            set: { newValue in
-                if newValue == nil {
-                    store.clearPendingDraft()
-                }
-            }
-        )) { presentation in
+        .sheet(item: editorBinding) { presentation in
             EntryEditorView(
                 presentation: presentation,
                 selectedKind: store.data.selectedKind,
@@ -70,7 +76,7 @@ struct MainWindowView: View {
             )
             .environmentObject(store)
         }
-        .frame(minWidth: 900, minHeight: 560)
+        .frame(minWidth: 960, minHeight: 600)
         .preferredColorScheme(store.data.settings.theme.colorScheme)
     }
 
@@ -126,6 +132,23 @@ struct MainWindowView: View {
                 }
             }
         }
+        .listStyle(.sidebar)
+        .navigationBarBackButtonHidden(true)
+    }
+
+    private var editorBinding: Binding<EntryEditorPresentation?> {
+        Binding(
+            get: {
+                if let editor { return editor }
+                return store.pendingNewEntryDraft.map { EntryEditorPresentation.add(draft: $0) }
+            },
+            set: { newValue in
+                editor = newValue
+                if newValue == nil {
+                    store.clearPendingDraft()
+                }
+            }
+        )
     }
 
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {

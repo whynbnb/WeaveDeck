@@ -5,15 +5,18 @@ struct EntryDetailView: View {
     @EnvironmentObject private var store: AppStore
 
     var body: some View {
-        if let entry = store.selectedEntry {
-            EntryDetailContent(entry: entry)
-                .id(entry.id)
-        } else {
-            EmptyStateView(
-                systemImage: "sidebar.left",
-                message: store.localization.text("empty.entries")
-            )
+        Group {
+            if let entry = store.selectedEntry {
+                EntryDetailContent(entry: entry)
+                    .id(entry.id)
+            } else {
+                EmptyStateView(
+                    systemImage: "sidebar.left",
+                    message: store.localization.text("empty.entries")
+                )
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -30,16 +33,15 @@ private struct EntryDetailContent: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+            rightHeader
 
             Divider()
 
             GeometryReader { geo in
                 let total = max(geo.size.height, 1)
-                let topHeight = min(max(total * topFraction, 160), total - 140)
-                let bottomHeight = total - topHeight - 5
+                let handle: CGFloat = 6
+                let topHeight = min(max(total * topFraction, 120), total - 100 - handle)
+                let bottomHeight = total - topHeight - handle
 
                 VStack(spacing: 0) {
                     WorkspaceBrowserView(
@@ -48,15 +50,18 @@ private struct EntryDetailContent: View {
                     )
                     .environmentObject(store)
                     .frame(width: geo.size.width, height: topHeight)
+                    .clipped()
 
                     splitHandle(totalHeight: total)
 
-                    bottomPanel
-                        .frame(width: geo.size.width, height: max(bottomHeight, 140))
+                    lowerInfoPanel
+                        .frame(width: geo.size.width, height: max(bottomHeight, 100))
+                        .clipped()
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(nsColor: .windowBackgroundColor))
         .task(id: entry.id) {
             selectedNode = nil
             nodeGitInfo = nil
@@ -69,12 +74,12 @@ private struct EntryDetailContent: View {
         }
     }
 
-    private var header: some View {
+    private var rightHeader: some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     Text(entry.name)
-                        .font(.title2.weight(.bold))
+                        .font(.headline)
                         .lineLimit(1)
                     KindTag(kind: entry.kind, L: store.localization)
                 }
@@ -87,34 +92,53 @@ private struct EntryDetailContent: View {
                         .truncationMode(.middle)
                 }
             }
+
             Spacer(minLength: 8)
-            HStack(spacing: 8) {
+
+            if !entry.tags.isEmpty {
+                HStack(spacing: 4) {
+                    ForEach(entry.tags.prefix(3), id: \.self) { tag in
+                        TagChip(text: tag)
+                    }
+                }
+            }
+
+            HStack(spacing: 4) {
                 Button {
                     store.openInFinder(entry)
                 } label: {
-                    Label(store.localization.text("action.open.finder"), systemImage: "folder")
+                    Image(systemName: "folder")
+                        .frame(width: 28, height: 28)
                 }
+                .buttonStyle(.borderless)
+                .help(store.localization.text("action.open.finder"))
                 .disabled(entry.path.isEmpty)
 
                 Button {
                     store.openEntry(entry)
                 } label: {
-                    Label(store.localization.text("action.open.terminal"), systemImage: "terminal")
+                    Image(systemName: "terminal")
+                        .frame(width: 28, height: 28)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.borderless)
+                .help(store.localization.text("action.open.terminal"))
                 .disabled(entry.path.isEmpty)
             }
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(nsColor: .controlBackgroundColor).opacity(0.55))
     }
 
     private func splitHandle(totalHeight: CGFloat) -> some View {
         Rectangle()
-            .fill(Color.secondary.opacity(0.2))
-            .frame(height: 5)
+            .fill(Color.primary.opacity(0.08))
+            .frame(height: 6)
             .overlay(
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(.secondary)
+                Capsule()
+                    .fill(Color.secondary.opacity(0.35))
+                    .frame(width: 36, height: 3)
             )
             .contentShape(Rectangle())
             .gesture(
@@ -122,66 +146,67 @@ private struct EntryDetailContent: View {
                     .onChanged { value in
                         guard totalHeight > 0 else { return }
                         let next = dragStartFraction + value.translation.height / totalHeight
-                        topFraction = min(0.8, max(0.25, next))
+                        topFraction = min(0.82, max(0.22, next))
                     }
                     .onEnded { _ in
                         dragStartFraction = topFraction
                     }
             )
             .onHover { hovering in
-                if hovering {
-                    NSCursor.resizeUpDown.push()
-                } else {
-                    NSCursor.pop()
-                }
+                if hovering { NSCursor.resizeUpDown.push() }
+                else { NSCursor.pop() }
             }
     }
 
-    private var bottomPanel: some View {
+    private var lowerInfoPanel: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
                 if let node = selectedNode {
-                    // Context for the selected tree item
                     if node.isDirectory {
                         if isLoadingNodeGit {
                             loadingBox(title: store.localization.text("workspace.item.info"))
                         } else if let git = nodeGitInfo, git.isRepository {
-                            gitRepoSection(title: store.localization.text("detail.git.repo"), pathLabel: node.displayPath, name: node.name, git: git)
+                            gitRepoSection(
+                                title: store.localization.text("detail.git.repo"),
+                                pathLabel: node.displayPath,
+                                name: node.name,
+                                git: git
+                            )
                         } else {
                             folderSection(node)
                         }
                     } else {
                         fileSection(node)
                     }
+                } else if let git = rootGitInfo, git.isRepository {
+                    gitRepoSection(
+                        title: store.localization.text("detail.repo"),
+                        pathLabel: entry.displayPath,
+                        name: entry.name,
+                        git: git
+                    )
                 } else {
-                    // No selection: show workspace/entry itself
-                    if let git = rootGitInfo, git.isRepository {
-                        gitRepoSection(
-                            title: store.localization.text("detail.repo"),
-                            pathLabel: entry.displayPath,
-                            name: entry.name,
-                            git: git
-                        )
-                    } else {
-                        entryOverviewSection
-                    }
+                    entryOverviewSection
                 }
 
-                if !entry.tags.isEmpty || !entry.notes.isEmpty {
-                    metaSection
+                if !entry.notes.isEmpty {
+                    GroupBox(store.localization.text("field.notes")) {
+                        Text(entry.notes)
+                            .font(.system(size: 12))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(4)
+                    }
                 }
             }
-            .padding(16)
+            .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private func folderSection(_ node: FileSystemNode) -> some View {
         GroupBox(store.localization.text("workspace.item.folder")) {
             VStack(alignment: .leading, spacing: 8) {
-                Label(node.name, systemImage: "folder.fill")
-                    .font(.headline)
+                Label(node.name, systemImage: "folder.fill").font(.headline)
                 detailRow(store.localization.text("field.path"), node.displayPath)
                 detailRow(
                     store.localization.text("workspace.item.type"),
@@ -204,8 +229,7 @@ private struct EntryDetailContent: View {
     private func fileSection(_ node: FileSystemNode) -> some View {
         GroupBox(store.localization.text("workspace.item.file")) {
             VStack(alignment: .leading, spacing: 8) {
-                Label(node.name, systemImage: node.systemImage)
-                    .font(.headline)
+                Label(node.name, systemImage: node.systemImage).font(.headline)
                 detailRow(store.localization.text("field.path"), node.displayPath)
                 detailRow(
                     store.localization.text("workspace.item.type"),
@@ -234,8 +258,7 @@ private struct EntryDetailContent: View {
         GroupBox(title) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Label(name, systemImage: "shippingbox.fill")
-                        .font(.headline)
+                    Label(name, systemImage: "shippingbox.fill").font(.headline)
                     Text(store.localization.text("status.git"))
                         .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 6)
@@ -275,34 +298,7 @@ private struct EntryDetailContent: View {
                     detailRow(store.localization.text("field.path"), store.localization.text("status.missing"))
                 } else {
                     detailRow(store.localization.text("field.path"), entry.displayPath)
-                    detailRow(
-                        store.localization.text("status.git"),
-                        store.localization.text("status.not.git")
-                    )
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(4)
-        }
-    }
-
-    private var metaSection: some View {
-        GroupBox(store.localization.text("detail.meta")) {
-            VStack(alignment: .leading, spacing: 8) {
-                if !entry.tags.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(store.localization.text("field.tags"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        FlowLayout(spacing: 6) {
-                            ForEach(entry.tags, id: \.self) { tag in
-                                TagChip(text: tag)
-                            }
-                        }
-                    }
-                }
-                if !entry.notes.isEmpty {
-                    detailRow(store.localization.text("field.notes"), entry.notes)
+                    detailRow(store.localization.text("status.git"), store.localization.text("status.not.git"))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -313,8 +309,7 @@ private struct EntryDetailContent: View {
     private func loadingBox(title: String) -> some View {
         GroupBox(title) {
             HStack(spacing: 8) {
-                ProgressView()
-                    .controlSize(.small)
+                ProgressView().controlSize(.small)
                 Text(store.localization.text("workspace.scanning"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -360,7 +355,6 @@ private struct EntryDetailContent: View {
         let info = await Task.detached(priority: .utility) {
             GitService.inspect(at: path)
         }.value
-        // Ignore stale results if selection changed.
         guard selectedNode?.id == node.id else { return }
         nodeGitInfo = info
         isLoadingNodeGit = false

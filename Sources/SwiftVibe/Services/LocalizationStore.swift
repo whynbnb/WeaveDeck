@@ -15,6 +15,7 @@ final class LocalizationStore: ObservableObject {
             "kind.project": ["en": "Project", "zh-Hans": "项目"],
             "kind.workspace": ["en": "Workspace", "zh-Hans": "工作区"],
             "nav.library": ["en": "Library", "zh-Hans": "库"],
+            "search.placeholder": ["en": "Search", "zh-Hans": "搜索"],
             "nav.type": ["en": "Type", "zh-Hans": "类型"],
             "nav.tags": ["en": "Tags", "zh-Hans": "标签"],
             "nav.settings": ["en": "Settings", "zh-Hans": "设置"],
