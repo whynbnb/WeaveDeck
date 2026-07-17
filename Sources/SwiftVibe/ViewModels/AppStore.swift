@@ -134,7 +134,11 @@ final class AppStore: ObservableObject {
     }
 
     func selectEntry(_ id: UUID?) {
-        mutate { $0.selectedEntryID = id }
+        guard data.selectedEntryID != id else { return }
+        var copy = data
+        copy.selectedEntryID = id
+        data = copy
+        schedulePersist()
         if let id, let entry = data.entries.first(where: { $0.id == id }) {
             refreshGitInfo(for: entry)
         }
