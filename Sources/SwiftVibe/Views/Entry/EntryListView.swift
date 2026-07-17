@@ -2,8 +2,7 @@ import SwiftUI
 
 struct EntryListView: View {
     @EnvironmentObject private var store: AppStore
-    @State private var showEditor = false
-    @State private var editing: PathEntry?
+    @State private var editor: EntryEditorPresentation?
 
     var body: some View {
         Group {
@@ -33,8 +32,7 @@ struct EntryListView: View {
                                 }
                                 Divider()
                                 Button(store.localization.text("action.edit")) {
-                                    editing = entry
-                                    showEditor = true
+                                    editor = .edit(entry)
                                 }
                                 Button(store.localization.text("action.delete"), role: .destructive) {
                                     store.deleteEntry(entry.id)
@@ -51,16 +49,18 @@ struct EntryListView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    editing = nil
-                    showEditor = true
+                    editor = .add(draft: nil)
                 } label: {
                     Label(store.localization.text("action.add"), systemImage: "plus")
                 }
             }
         }
-        .sheet(isPresented: $showEditor) {
-            EntryEditorView(entry: editing)
-                .environmentObject(store)
+        .sheet(item: $editor) { presentation in
+            EntryEditorView(
+                presentation: presentation,
+                selectedTag: store.data.selectedTag
+            )
+            .environmentObject(store)
         }
     }
 

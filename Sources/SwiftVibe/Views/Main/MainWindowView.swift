@@ -120,15 +120,20 @@ struct MainWindowView: View {
             handleDrop(providers)
         }
         .sheet(item: Binding(
-            get: { store.pendingNewEntryDraft },
+            get: {
+                store.pendingNewEntryDraft.map { EntryEditorPresentation.add(draft: $0) }
+            },
             set: { newValue in
                 if newValue == nil {
                     store.clearPendingDraft()
                 }
             }
-        )) { draft in
-            EntryEditorView(entry: nil, draft: draft)
-                .environmentObject(store)
+        )) { presentation in
+            EntryEditorView(
+                presentation: presentation,
+                selectedTag: store.data.selectedTag
+            )
+            .environmentObject(store)
         }
         .frame(minWidth: 900, minHeight: 560)
         .preferredColorScheme(store.data.settings.theme.colorScheme)

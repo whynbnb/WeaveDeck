@@ -1,20 +1,64 @@
 import AppKit
 import SwiftUI
 
+enum EntryEditorPresentation: Identifiable, Equatable {
+    case add(draft: AppStore.EntryDraft?)
+    case edit(PathEntry)
+
+    var id: String {
+        switch self {
+        case .add(let draft):
+            return "add-\(draft?.id.uuidString ?? "new")"
+        case .edit(let entry):
+            return "edit-\(entry.id.uuidString)"
+        }
+    }
+}
+
 struct EntryEditorView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
 
-    let entry: PathEntry?
-    var draft: AppStore.EntryDraft? = nil
+    private let mode: EntryEditorPresentation
 
-    @State private var name = ""
-    @State private var path = ""
-    @State private var kind: PathKind = .project
-    @State private var tagsText = ""
-    @State private var notes = ""
+    @State private var name: String
+    @State private var path: String
+    @State private var kind: PathKind
+    @State private var tagsText: String
+    @State private var notes: String
 
-    private var isEditing: Bool { entry != nil }
+    private var isEditing: Bool {
+        if case .edit = mode { return true }
+        return false
+    }
+
+    init(presentation: EntryEditorPresentation, selectedTag: String? = nil) {
+        self.mode = presentation
+        switch presentation {
+        case .edit(let entry):
+            _name = State(initialValue: entry.name)
+            _path = State(initialValue: entry.path)
+            _kind = State(initialValue: entry.kind)
+            _tagsText = State(initialValue: entry.tags.joined(separator: ", "))
+            _notes = State(initialValue: entry.notes)
+        case .add(let draft):
+            if let draft {
+                _name = State(initialValue: draft.name)
+                _path = State(initialValue: draft.path)
+                _kind = State(initialValue: draft.kind)
+            } else if let selectedTag, let kindFromTag = PathKind(rawValue: selectedTag) {
+                _name = State(initialValue: "")
+                _path = State(initialValue: "")
+                _kind = State(initialValue: kindFromTag)
+            } else {
+                _name = State(initialValue: "")
+                _path = State(initialValue: "")
+                _kind = State(initialValue: .project)
+            }
+            _tagsText = State(initialValue: "")
+            _notes = State(initialValue: "")
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -76,22 +120,6 @@ struct EntryEditorView: View {
         }
         .padding(24)
         .frame(width: 500)
-        .onAppear {
-            if let entry {
-                name = entry.name
-                path = entry.path
-                kind = entry.kind
-                tagsText = entry.tags.joined(separator: ", ")
-                notes = entry.notes
-            } else if let draft {
-                name = draft.name
-                path = draft.path
-                kind = draft.kind
-            } else if let selected = store.data.selectedTag,
-                      let kindFromTag = PathKind(rawValue: selected) {
-                kind = kindFromTag
-            }
-        }
     }
 
     private func labeled<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -124,14 +152,15 @@ struct EntryEditorView: View {
 
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        if var existing = entry {
+        switch mode {
+        case .edit(var existing):
             existing.name = cleanName
             existing.path = path
             existing.kind = kind
             existing.tags = tags
             existing.notes = notes
             store.updateEntry(existing)
-        } else {
+        case .add:
             store.addEntry(
                 PathEntry(
                     name: cleanName,
