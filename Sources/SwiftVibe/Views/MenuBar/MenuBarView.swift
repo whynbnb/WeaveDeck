@@ -3,19 +3,15 @@ import SwiftUI
 
 struct MenuBarView: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Button(store.localization.text("action.show.window")) {
-            NSApp.activate(ignoringOtherApps: true)
-            for window in NSApp.windows where window.canBecomeKey {
-                window.makeKeyAndOrderFront(nil)
-                break
-            }
+            showMainWindow()
         }
 
         Divider()
 
-        // Flat list: 5 recently added
         Text(store.localization.text("menu.recent.added"))
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -31,7 +27,6 @@ struct MenuBarView: View {
 
         Divider()
 
-        // Flat list: 5 most launched (terminal + herdr)
         Text(store.localization.text("menu.frequent"))
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -50,12 +45,24 @@ struct MenuBarView: View {
         Button(store.localization.text("action.quit")) {
             NSApp.terminate(nil)
         }
+        .onAppear {
+            WindowManager.openMainWindowAction = {
+                openWindow(id: WindowManager.mainWindowID)
+            }
+        }
+    }
+
+    private func showMainWindow() {
+        // Always go through one path to avoid stacked openWindow calls.
+        WindowManager.openMainWindowAction = {
+            openWindow(id: WindowManager.mainWindowID)
+        }
+        WindowManager.showMainWindow()
     }
 
     @ViewBuilder
     private func flatEntryButton(_ entry: PathEntry, showCount: Bool = false) -> some View {
         Button {
-            // Prefer herdr when active, otherwise terminal.
             if store.isHerdrActive {
                 store.openInHerdr(entry)
             } else {
