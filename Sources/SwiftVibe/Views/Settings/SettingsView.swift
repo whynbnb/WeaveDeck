@@ -2,13 +2,69 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+private enum SettingsTab: Hashable {
+    case appearance
+    case launchers
+    case counts
+}
+
 struct SettingsView: View {
     @EnvironmentObject private var store: AppStore
+    @State private var tab: SettingsTab = .appearance
     @State private var showAddTerminal = false
 
+    private let defaultWidth: CGFloat = 520
+    private let defaultHeight: CGFloat = 480
+
     var body: some View {
+        TabView(selection: $tab) {
+            appearanceTab
+                .tabItem {
+                    Label(
+                        store.localization.text("settings.appearance"),
+                        systemImage: "paintbrush"
+                    )
+                }
+                .tag(SettingsTab.appearance)
+
+            launchersTab
+                .tabItem {
+                    Label(
+                        store.localization.text("settings.tab.launchers"),
+                        systemImage: "terminal"
+                    )
+                }
+                .tag(SettingsTab.launchers)
+
+            countsTab
+                .tabItem {
+                    Label(
+                        store.localization.text("settings.counts"),
+                        systemImage: "number"
+                    )
+                }
+                .tag(SettingsTab.counts)
+        }
+        .frame(width: defaultWidth, height: defaultHeight)
+        .background(
+            WindowSizeFixer(
+                width: defaultWidth,
+                height: defaultHeight,
+                minWidth: 420,
+                minHeight: 400
+            )
+        )
+        .sheet(isPresented: $showAddTerminal) {
+            AddTerminalView()
+                .environmentObject(store)
+        }
+    }
+
+    // MARK: - Tabs
+
+    private var appearanceTab: some View {
         Form {
-            Section(store.localization.text("settings.appearance")) {
+            Section {
                 Picker(store.localization.text("settings.theme"), selection: themeBinding) {
                     ForEach(AppTheme.allCases) { theme in
                         Text(store.localization.text(theme.displayKey)).tag(theme)
@@ -23,13 +79,21 @@ struct SettingsView: View {
 
                 Toggle(store.localization.text("settings.menubar"), isOn: menuBarBinding)
             }
+        }
+        .formStyle(.grouped)
+    }
 
+    private var launchersTab: some View {
+        Form {
             Section {
                 Text(store.localization.text("settings.scan.hint"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                Picker(store.localization.text("settings.default.terminal"), selection: defaultTerminalBinding) {
+                Picker(
+                    store.localization.text("settings.default.terminal"),
+                    selection: defaultTerminalBinding
+                ) {
                     Text("Terminal (System)").tag(Optional<UUID>.none)
                     ForEach(store.data.settings.terminals) { terminal in
                         Text(terminal.name).tag(Optional(terminal.id))
@@ -45,7 +109,10 @@ struct SettingsView: View {
                                 .controlSize(.small)
                             Text(store.localization.text("action.scan.terminals") + "…")
                         } else {
-                            Label(store.localization.text("action.scan.terminals"), systemImage: "magnifyingglass")
+                            Label(
+                                store.localization.text("action.scan.terminals"),
+                                systemImage: "magnifyingglass"
+                            )
                         }
                     }
                     .disabled(store.isScanningTerminals)
@@ -53,61 +120,23 @@ struct SettingsView: View {
                     Button {
                         showAddTerminal = true
                     } label: {
-                        Label(store.localization.text("action.add.terminal"), systemImage: "plus")
+                        Label(
+                            store.localization.text("action.add.terminal"),
+                            systemImage: "plus"
+                        )
                     }
                 }
 
                 if !store.data.settings.terminals.isEmpty {
                     ForEach(store.data.settings.terminals) { terminal in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
-                                    Text(terminal.name)
-                                    if store.data.settings.defaultTerminalID == terminal.id {
-                                        Text(store.localization.text("badge.default"))
-                                            .font(.caption2)
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 1)
-                                            .background(Color.accentColor.opacity(0.15))
-                                            .clipShape(Capsule())
-                                    }
-                                    if terminal.isCustom {
-                                        Text(store.localization.text("badge.custom"))
-                                            .font(.caption2)
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 1)
-                                            .background(Color.purple.opacity(0.15))
-                                            .clipShape(Capsule())
-                                    }
-                                }
-                                Text(terminal.path)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            Spacer()
-                            if store.data.settings.defaultTerminalID != terminal.id {
-                                Button(store.localization.text("action.set.default")) {
-                                    store.setDefaultTerminal(terminal.id)
-                                }
-                                .controlSize(.small)
-                            }
-                            if terminal.isCustom {
-                                Button(role: .destructive) {
-                                    store.removeTerminal(terminal.id)
-                                } label: {
-                                    Image(systemName: "trash")
-                                }
-                                .buttonStyle(.borderless)
-                            }
-                        }
+                        terminalRow(terminal)
                     }
                 }
             } header: {
                 Text(store.localization.text("settings.terminals"))
             }
 
-            Section(store.localization.text("settings.herdr")) {
+            Section {
                 Toggle(
                     store.localization.text("settings.herdr.enable"),
                     isOn: herdrEnabledBinding
@@ -126,9 +155,11 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
-                    TextField(store.localization.text("settings.herdr.path"), text: herdrPathBinding)
-                        .textFieldStyle(.roundedBorder)
-                        .disabled(!store.data.settings.herdrEnabled)
+                    TextField(
+                        store.localization.text("settings.herdr.path"),
+                        text: herdrPathBinding
+                    )
+                    .textFieldStyle(.roundedBorder)
 
                     Toggle(
                         store.localization.text("settings.herdr.session"),
@@ -136,8 +167,15 @@ struct SettingsView: View {
                     )
                     .disabled(!store.isHerdrAvailable)
                 }
+            } header: {
+                Text(store.localization.text("settings.herdr"))
             }
+        }
+        .formStyle(.grouped)
+    }
 
+    private var countsTab: some View {
+        Form {
             Section {
                 Text(store.localization.text("settings.counts.hint"))
                     .font(.caption)
@@ -179,17 +217,57 @@ struct SettingsView: View {
                         )
                     }
                 }
-            } header: {
-                Text(store.localization.text("settings.counts"))
             }
         }
         .formStyle(.grouped)
-        .navigationTitle(store.localization.text("nav.settings"))
-        .sheet(isPresented: $showAddTerminal) {
-            AddTerminalView()
-                .environmentObject(store)
+    }
+
+    private func terminalRow(_ terminal: TerminalApp) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(terminal.name)
+                    if store.data.settings.defaultTerminalID == terminal.id {
+                        Text(store.localization.text("badge.default"))
+                            .font(.caption2)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Color.accentColor.opacity(0.15))
+                            .clipShape(Capsule())
+                    }
+                    if terminal.isCustom {
+                        Text(store.localization.text("badge.custom"))
+                            .font(.caption2)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Color.purple.opacity(0.15))
+                            .clipShape(Capsule())
+                    }
+                }
+                Text(terminal.path)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            if store.data.settings.defaultTerminalID != terminal.id {
+                Button(store.localization.text("action.set.default")) {
+                    store.setDefaultTerminal(terminal.id)
+                }
+                .controlSize(.small)
+            }
+            if terminal.isCustom {
+                Button(role: .destructive) {
+                    store.removeTerminal(terminal.id)
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.borderless)
+            }
         }
     }
+
+    // MARK: - Bindings
 
     private var themeBinding: Binding<AppTheme> {
         Binding(
@@ -276,7 +354,7 @@ struct AddTerminalView: View {
             }
         }
         .padding(24)
-        .frame(width: 460)
+        .frame(width: 420)
     }
 
     private func chooseApp() {

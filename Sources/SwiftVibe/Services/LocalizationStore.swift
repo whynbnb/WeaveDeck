@@ -86,6 +86,7 @@ final class LocalizationStore: ObservableObject {
             "field.tags": ["en": "Tags", "zh-Hans": "标签"],
             "settings.general": ["en": "General", "zh-Hans": "通用"],
             "settings.appearance": ["en": "Appearance", "zh-Hans": "外观"],
+            "settings.tab.launchers": ["en": "Launch", "zh-Hans": "启动"],
             "settings.terminals": ["en": "Terminals", "zh-Hans": "终端"],
             "settings.theme": ["en": "Theme", "zh-Hans": "主题"],
             "settings.theme.system": ["en": "System", "zh-Hans": "跟随系统"],

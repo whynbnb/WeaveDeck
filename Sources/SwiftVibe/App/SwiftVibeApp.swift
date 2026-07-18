@@ -27,7 +27,6 @@ struct SwiftVibeApp: App {
             SettingsView()
                 .environmentObject(store)
                 .environmentObject(store.localization)
-                .frame(minWidth: 560, minHeight: 420)
                 .preferredColorScheme(store.data.settings.theme.colorScheme)
         }
     }
