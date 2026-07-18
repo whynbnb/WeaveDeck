@@ -55,6 +55,169 @@ enum HerdrLauncher {
         return output.contains("status: running") || output.contains("status:running")
     }
 
+    /// Named + default sessions from `herdr session list --json`.
+    static func listSessions(herdrBinary: String?) throws -> [SessionInfo] {
+        guard let binary = resolveBinary(configuredPath: herdrBinary) else {
+            throw LaunchError.herdrNotFound
+        }
+        let output = try runCLI(binary: binary, arguments: ["session", "list", "--json"], timeout: 5)
+        return parseSessions(output)
+    }
+
+    /// Start herdr when no session is running: open TUI in the configured terminal.
+    static func startSession(
+        sessionName: String?,
+        herdrBinary: String?,
+        terminal: TerminalApp?
+    ) throws {
+        guard let binary = resolveBinary(configuredPath: herdrBinary) else {
+            throw LaunchError.herdrNotFound
+        }
+        if isServerRunning(binary: binary) {
+            // Already up — attach a client UI instead of spawning another server.
+            try attachSession(sessionName: sessionName, herdrBinary: binary, terminal: terminal)
+            return
+        }
+        let command = buildSessionLaunchCommand(binary: binary, sessionName: sessionName)
+        try TerminalLauncher.runCommand(command, with: terminal)
+    }
+
+    /// Focus existing herdr host terminal, or attach a new client if none found.
+    static func attachSession(
+        sessionName: String?,
+        herdrBinary: String?,
+        terminal: TerminalApp?
+    ) throws {
+        guard let binary = resolveBinary(configuredPath: herdrBinary) else {
+            throw LaunchError.herdrNotFound
+        }
+        guard isServerRunning(binary: binary) || hasAnyRunningSession(binary: binary) else {
+            throw LaunchError.sessionNotRunning
+        }
+
+        // Simple: just bring the host terminal app forward.
+        if focusExistingClient() {
+            return
+        }
+
+        // No client UI found: open herdr in configured terminal.
+        let command = buildSessionAttachCommand(binary: binary, sessionName: sessionName)
+        try TerminalLauncher.runCommand(command, with: terminal)
+    }
+
+    /// Minimal focus: find host terminal of a live `herdr` process, then `open -b` / activate.
+    @discardableResult
+    static func focusExistingClient() -> Bool {
+        guard let bundleID = findHostTerminalBundleID() else {
+            focusLog("no host")
+            return false
+        }
+        focusLog("open \(bundleID)")
+        // 1) open -b (works from any thread, no wait)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        p.arguments = ["-b", bundleID]
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        try? p.run()
+
+        // 2) AppKit activate on main (async, never blocks)
+        DispatchQueue.main.async {
+            let apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            if let app = apps.first(where: { !$0.isTerminated }) {
+                app.unhide()
+                _ = app.activate(options: [.activateAllWindows])
+            }
+        }
+        return true
+    }
+
+    /// Walk herdr → parent chain; return bundle id of first known terminal app.
+    private static func findHostTerminalBundleID() -> String? {
+        let snapshot = processSnapshot()
+        let clients = snapshot.values.filter { isHerdrClientCommand($0.args) }
+        focusLog("clients=\(clients.map(\.pid))")
+
+        let terminalBases: [String: String] = [
+            "kitty": "net.kovidgoyal.kitty",
+            "iterm2": "com.googlecode.iterm2",
+            "terminal": "com.apple.Terminal",
+            "ghostty": "com.mitchellh.ghostty",
+            "wezterm": "com.github.wez.wezterm",
+            "wezterm-gui": "com.github.wez.wezterm",
+            "alacritty": "org.alacritty",
+            "warp": "dev.warp.Warp-Stable"
+        ]
+
+        for client in clients {
+            var pid: pid_t? = client.pid
+            var seen = Set<pid_t>()
+            while let current = pid, current > 1, !seen.contains(current) {
+                seen.insert(current)
+                guard let proc = snapshot[current] else { break }
+                let argv0 = proc.args.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+                    .first
+                    .map(String.init) ?? proc.args
+                let base = (argv0 as NSString).lastPathComponent.lowercased()
+                if let bundleID = terminalBases[base] {
+                    focusLog("host pid=\(current) \(base) → \(bundleID)")
+                    return bundleID
+                }
+                pid = proc.ppid
+            }
+        }
+        return nil
+    }
+
+    private static func focusLog(_ message: String) {
+        // Same place as appdata — known writable.
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("SwiftVibe")
+        guard let dir else { return }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("herdr-focus.log")
+        let line = "[\(Date())] \(message)\n"
+        guard let data = line.data(using: .utf8) else { return }
+        if FileManager.default.fileExists(atPath: file.path),
+           let handle = try? FileHandle(forWritingTo: file) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+        } else {
+            try? data.write(to: file)
+        }
+    }
+
+    /// Stop a named session, or the default server when name is nil / "default".
+    static func stopSession(sessionName: String?, herdrBinary: String?) throws {
+        guard let binary = resolveBinary(configuredPath: herdrBinary) else {
+            throw LaunchError.herdrNotFound
+        }
+        let name = (sessionName?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap {
+            $0.isEmpty ? nil : $0
+        }
+
+        if let name, name.lowercased() != "default" {
+            _ = try runCLI(
+                binary: binary,
+                arguments: ["session", "stop", name, "--json"],
+                timeout: 8
+            )
+            return
+        }
+
+        // Default session / headless server.
+        if isServerRunning(binary: binary) {
+            _ = try? runCLI(binary: binary, arguments: ["server", "stop"], timeout: 8)
+        }
+        // Also try session stop default for named-default layouts.
+        _ = try? runCLI(
+            binary: binary,
+            arguments: ["session", "stop", "default", "--json"],
+            timeout: 8
+        )
+    }
+
     /// Prefer controlling the live herdr session; fall back to terminal TUI.
     static func open(
         path projectPath: String,
@@ -77,6 +240,8 @@ enum HerdrLauncher {
                 directory: expanded,
                 label: label
             )
+            // Surface the existing client UI without spawning another terminal.
+            _ = focusExistingClient()
             return action
         }
 
@@ -280,6 +445,25 @@ enum HerdrLauncher {
         return parts.joined(separator: " && ")
     }
 
+    /// Launch herdr session TUI (no project cd) in terminal.
+    static func buildSessionLaunchCommand(binary: String, sessionName: String?) -> String {
+        var herdr = shellEscape(binary)
+        if let sessionName, !sessionName.isEmpty, sessionName.lowercased() != "default" {
+            herdr += " --session \(shellEscape(sanitizeSessionName(sessionName)))"
+        }
+        return "clear && \(herdr)"
+    }
+
+    /// Attach client UI to an existing session.
+    static func buildSessionAttachCommand(binary: String, sessionName: String?) -> String {
+        let herdr = shellEscape(binary)
+        if let sessionName, !sessionName.isEmpty, sessionName.lowercased() != "default" {
+            return "clear && \(herdr) session attach \(shellEscape(sanitizeSessionName(sessionName)))"
+        }
+        // Default session: bare `herdr` attaches/focuses the running server TUI.
+        return "clear && \(herdr)"
+    }
+
     static func sanitizeSessionName(_ name: String) -> String {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_."))
         let cleaned = name.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" }
@@ -293,6 +477,90 @@ enum HerdrLauncher {
         "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
+    private static func hasAnyRunningSession(binary: String) -> Bool {
+        if isServerRunning(binary: binary) { return true }
+        guard let sessions = try? listSessions(herdrBinary: binary) else { return false }
+        return sessions.contains(where: \.running)
+    }
+
+    private struct ProcRow {
+        let pid: pid_t
+        let ppid: pid_t
+        let args: String
+    }
+
+    private static func processSnapshot() -> [pid_t: ProcRow] {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/ps")
+        process.arguments = ["-axo", "pid=,ppid=,args="]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+            process.waitUntilExit()
+        } catch {
+            return [:]
+        }
+        guard process.terminationStatus == 0 else { return [:] }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        guard let text = String(data: data, encoding: .utf8) else { return [:] }
+
+        var map: [pid_t: ProcRow] = [:]
+        for line in text.split(separator: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            let parts = trimmed.split(maxSplits: 2, omittingEmptySubsequences: true, whereSeparator: { $0.isWhitespace })
+                .map(String.init)
+            guard parts.count >= 3,
+                  let pid = pid_t(parts[0]),
+                  let ppid = pid_t(parts[1])
+            else { continue }
+            map[pid] = ProcRow(pid: pid, ppid: ppid, args: parts[2])
+        }
+        return map
+    }
+
+    private static func isHerdrClientCommand(_ args: String) -> Bool {
+        let argv0 = args.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+            .first
+            .map(String.init) ?? args
+        let base = (argv0 as NSString).lastPathComponent
+        guard base == "herdr" else { return false }
+        if args.contains(" server") || args.hasSuffix(" server") { return false }
+        let rest = args.dropFirst(argv0.count).trimmingCharacters(in: .whitespaces)
+        if rest.isEmpty { return true }
+        let first = rest.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+            .first
+            .map(String.init) ?? rest
+        let blocked: Set<String> = [
+            "session", "workspace", "pane", "tab", "api", "status",
+            "completion", "config", "channel", "notification", "agent",
+            "wait", "integration", "worktree", "update", "server"
+        ]
+        return !blocked.contains(first)
+    }
+
+    private static func parseSessions(_ json: String) -> [SessionInfo] {
+        guard let data = json.data(using: .utf8),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = root["sessions"] as? [[String: Any]]
+        else { return [] }
+
+        return list.compactMap { item in
+            guard let name = item["name"] as? String else { return nil }
+            let running = (item["running"] as? Bool) ?? false
+            let isDefault = (item["default"] as? Bool) ?? (name.lowercased() == "default")
+            return SessionInfo(name: name, running: running, isDefault: isDefault)
+        }
+    }
+
+    struct SessionInfo: Equatable, Identifiable {
+        var id: String { name }
+        let name: String
+        let running: Bool
+        let isDefault: Bool
+    }
+
     enum OpenResult: Equatable {
         case focused(workspaceID: String)
         case created(workspaceID: String)
@@ -303,6 +571,7 @@ enum HerdrLauncher {
         case pathNotFound
         case herdrNotFound
         case failedToLaunch
+        case sessionNotRunning
         case commandFailed(String)
 
         var errorDescription: String? {
@@ -310,6 +579,7 @@ enum HerdrLauncher {
             case .pathNotFound: return "Project path not found"
             case .herdrNotFound: return "herdr not found (install with brew install herdr)"
             case .failedToLaunch: return "Failed to launch herdr"
+            case .sessionNotRunning: return "No herdr session is running"
             case .commandFailed(let msg): return msg
             }
         }

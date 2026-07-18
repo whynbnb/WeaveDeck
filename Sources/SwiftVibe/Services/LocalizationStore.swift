@@ -55,6 +55,39 @@ final class LocalizationStore: ObservableObject {
                 "en": "Created herdr workspace",
                 "zh-Hans": "已创建 herdr 工作区"
             ],
+            "menu.herdr": ["en": "herdr", "zh-Hans": "herdr"],
+            "herdr.session.start": [
+                "en": "Start herdr",
+                "zh-Hans": "启动 herdr"
+            ],
+            "herdr.session.focus": [
+                "en": "Focus herdr",
+                "zh-Hans": "聚焦 herdr"
+            ],
+            "herdr.session.stop": [
+                "en": "Stop herdr",
+                "zh-Hans": "停止 herdr"
+            ],
+            "herdr.session.idle": [
+                "en": "No session running",
+                "zh-Hans": "当前无会话"
+            ],
+            "herdr.session.default": [
+                "en": "default",
+                "zh-Hans": "默认"
+            ],
+            "herdr.session.started": [
+                "en": "Started herdr in terminal",
+                "zh-Hans": "已在终端启动 herdr"
+            ],
+            "herdr.session.focused": [
+                "en": "Focused herdr session",
+                "zh-Hans": "已聚焦 herdr 会话"
+            ],
+            "herdr.session.stopped": [
+                "en": "Stopped herdr session",
+                "zh-Hans": "已停止 herdr 会话"
+            ],
             "action.scan.terminals": ["en": "Scan Terminals", "zh-Hans": "扫描终端"],
             "action.add.terminal": ["en": "Add Terminal Manually", "zh-Hans": "手动添加终端"],
             "action.set.default": ["en": "Set Default", "zh-Hans": "设为默认"],

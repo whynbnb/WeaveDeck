@@ -318,6 +318,164 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// Snapshot of herdr sessions for menu bar control (empty if herdr inactive).
+    func herdrSessionsSnapshot() -> [HerdrLauncher.SessionInfo] {
+        guard isHerdrActive else { return [] }
+        let binary = data.settings.herdrPath
+        return (try? HerdrLauncher.listSessions(herdrBinary: binary.isEmpty ? nil : binary)) ?? []
+    }
+
+    /// Whether any herdr server/session is currently running.
+    func isHerdrSessionRunning() -> Bool {
+        guard isHerdrActive else { return false }
+        let binary = data.settings.herdrPath.isEmpty ? nil : data.settings.herdrPath
+        guard let path = HerdrLauncher.resolveBinary(configuredPath: binary) else { return false }
+        if HerdrLauncher.isServerRunning(binary: path) { return true }
+        let sessions = (try? HerdrLauncher.listSessions(herdrBinary: binary)) ?? []
+        return sessions.contains(where: \.running)
+    }
+
+    /// Start herdr in default terminal when no session is running.
+    func startHerdrSession() {
+        guard isHerdrActive else {
+            showToast(localization.text("settings.herdr.status.missing"))
+            return
+        }
+        let terminal = defaultTerminal
+        let binary = data.settings.herdrPath
+        let L = localization
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try HerdrLauncher.startSession(
+                        sessionName: nil,
+                        herdrBinary: binary.isEmpty ? nil : binary,
+                        terminal: terminal
+                    )
+                }.value
+                showToast(L.text("herdr.session.started"))
+            } catch {
+                showToast(error.localizedDescription)
+            }
+        }
+    }
+
+    /// Focus: bring the terminal that hosts herdr to the front. No process scanning.
+    func focusHerdrSession(name: String? = nil) {
+        // Write proof-of-click immediately (main thread, before anything else).
+        Self.writeFocusLog("click focusHerdrSession name=\(name ?? "default")")
+
+        guard isHerdrActive else {
+            showToast(localization.text("settings.herdr.status.missing"))
+            Self.writeFocusLog("herdr inactive")
+            return
+        }
+
+        // Prefer user default terminal; else try common hosts.
+        var candidates: [String] = []
+        if let id = defaultTerminal?.bundleIdentifier, !id.isEmpty {
+            candidates.append(id)
+        }
+        if let path = defaultTerminal?.path, path.hasSuffix(".app") {
+            // open by path as fallback below
+        }
+        candidates.append(contentsOf: [
+            "net.kovidgoyal.kitty",
+            "com.googlecode.iterm2",
+            "com.apple.Terminal",
+            "com.mitchellh.ghostty",
+            "com.github.wez.wezterm",
+            "dev.warp.Warp-Stable"
+        ])
+
+        // Deduplicate preserving order.
+        var seen = Set<String>()
+        candidates = candidates.filter { seen.insert($0).inserted }
+
+        Self.writeFocusLog("candidates=\(candidates)")
+
+        for bundleID in candidates {
+            let apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            guard let app = apps.first(where: { !$0.isTerminated }) else { continue }
+            Self.writeFocusLog("activate \(bundleID) pid=\(app.processIdentifier)")
+            app.unhide()
+            if #available(macOS 14.0, *) {
+                NSApp.yieldActivation(to: app)
+                _ = app.activate(from: NSRunningApplication.current, options: [.activateAllWindows])
+            } else {
+                _ = app.activate(options: [.activateAllWindows])
+            }
+            if let url = app.bundleURL {
+                let config = NSWorkspace.OpenConfiguration()
+                config.activates = true
+                NSWorkspace.shared.openApplication(at: url, configuration: config, completionHandler: nil)
+            }
+            // Also open -b without waiting.
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            p.arguments = ["-b", bundleID]
+            p.standardOutput = FileHandle.nullDevice
+            p.standardError = FileHandle.nullDevice
+            try? p.run()
+            showToast(localization.text("herdr.session.focused") + ": \(name ?? "default")")
+            Self.writeFocusLog("done \(bundleID)")
+            return
+        }
+
+        // Nothing running: open default terminal app path if we have one.
+        if let term = defaultTerminal, term.exists {
+            Self.writeFocusLog("open default terminal path \(term.path)")
+            NSWorkspace.shared.open(URL(fileURLWithPath: term.path))
+            showToast(localization.text("herdr.session.focused") + ": \(name ?? "default")")
+            return
+        }
+
+        Self.writeFocusLog("no running terminal found")
+        showToast(localization.text("herdr.session.idle"))
+    }
+
+    private static func writeFocusLog(_ message: String) {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("SwiftVibe")
+        guard let dir else { return }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("herdr-focus.log")
+        let line = "[\(Date())] \(message)\n"
+        guard let data = line.data(using: .utf8) else { return }
+        if FileManager.default.fileExists(atPath: file.path),
+           let handle = try? FileHandle(forWritingTo: file) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+        } else {
+            try? data.write(to: file)
+        }
+    }
+
+    /// Stop herdr session (nil / "default" stops default server).
+    func stopHerdrSession(name: String? = nil) {
+        guard isHerdrActive else {
+            showToast(localization.text("settings.herdr.status.missing"))
+            return
+        }
+        let binary = data.settings.herdrPath
+        let L = localization
+        let display = name ?? "default"
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try HerdrLauncher.stopSession(
+                        sessionName: name,
+                        herdrBinary: binary.isEmpty ? nil : binary
+                    )
+                }.value
+                showToast(L.text("herdr.session.stopped") + ": \(display)")
+            } catch {
+                showToast(error.localizedDescription)
+            }
+        }
+    }
+
     /// Binary exists on disk (configured path or auto-detect).
     var isHerdrAvailable: Bool {
         HerdrLauncher.isAvailable(

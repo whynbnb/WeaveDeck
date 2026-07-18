@@ -16,34 +16,42 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func install(store: AppStore) {
         self.store = store
         guard !didInstall else {
+            applyIconAppearance()
             setVisible(store.data.settings.showMenuBarIcon)
             return
         }
         didInstall = true
 
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        if let button = item.button {
-            let image = NSImage(
-                systemSymbolName: "sparkles.rectangle.stack.fill",
-                accessibilityDescription: "SwiftVibe"
-            )
-            image?.isTemplate = true
-            image?.size = NSSize(width: 18, height: 18)
-            button.image = image
-            button.imagePosition = .imageOnly
-            button.toolTip = "SwiftVibe"
-        }
+        // Fixed square length keeps the menu-bar icon centered (variableLength + empty title skews it).
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem = item
+        applyIconAppearance()
 
         let menu = NSMenu()
         menu.delegate = self
         menu.autoenablesItems = false
         item.menu = menu
-        statusItem = item
         setVisible(store.data.settings.showMenuBarIcon)
     }
 
     func setVisible(_ visible: Bool) {
         statusItem?.isVisible = visible
+    }
+
+    private func applyIconAppearance() {
+        guard let button = statusItem?.button else { return }
+        let image = NSImage(
+            systemSymbolName: "sparkles.rectangle.stack.fill",
+            accessibilityDescription: "SwiftVibe"
+        )
+        image?.isTemplate = true
+        image?.size = NSSize(width: 18, height: 18)
+        button.title = ""
+        button.image = image
+        button.imagePosition = .imageOnly
+        button.imageHugsTitle = false
+        button.toolTip = "SwiftVibe"
+        button.appearsDisabled = false
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -57,6 +65,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         add(menu, L.text("action.show.window"), #selector(showMainWindowAction))
         menu.addItem(.separator())
+
+        if store.isHerdrActive {
+            addHerdrControlSection(menu)
+            menu.addItem(.separator())
+        }
 
         addHeader(menu, L.text("menu.recent.added"))
         let recent = store.recentlyAddedEntries
@@ -78,6 +91,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         menu.addItem(.separator())
         add(menu, L.text("action.quit"), #selector(quitAction), key: "q")
+    }
+
+    /// Top-level herdr controls. No CLI calls here (menu open must stay instant).
+    private func addHerdrControlSection(_ menu: NSMenu) {
+        guard let store else { return }
+        let L = store.localization
+        addHeader(menu, L.text("menu.herdr"))
+        add(menu, L.text("herdr.session.start"), #selector(startHerdrSessionAction))
+        add(menu, L.text("herdr.session.focus"), #selector(focusHerdrDefaultAction))
+        add(menu, L.text("herdr.session.stop"), #selector(stopHerdrDefaultAction))
     }
 
     private func addHeader(_ menu: NSMenu, _ title: String) {
@@ -158,8 +181,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         enabled: Bool,
         emphasized: Bool
     ) -> NSMenuItem {
-        // Use a Unicode star in the title — SF Symbol menu images are easy to miss / not render.
-        let displayTitle = emphasized ? "★  \(title)" : "     \(title)"
+        // Star prefix only on default — no leading spaces (they make the menu look skewed).
+        let displayTitle = emphasized ? "★ \(title)" : title
         let item = NSMenuItem(title: displayTitle, action: action, keyEquivalent: "")
         item.target = self
         item.representedObject = entryID
@@ -187,6 +210,18 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func showMainWindowAction() {
         WindowManager.showMainWindow()
+    }
+
+    @objc private func startHerdrSessionAction() {
+        store?.startHerdrSession()
+    }
+
+    @objc private func focusHerdrDefaultAction() {
+        store?.focusHerdrSession(name: nil)
+    }
+
+    @objc private func stopHerdrDefaultAction() {
+        store?.stopHerdrSession(name: nil)
     }
 
     @objc private func openTerminalAction(_ sender: NSMenuItem) {
