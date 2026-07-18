@@ -30,6 +30,8 @@ struct PathEntry: Identifiable, Codable, Hashable {
     var notes: String
     var lastOpenedAt: Date?
     var createdAt: Date
+    /// Shared count for terminal + herdr launches.
+    var launchCount: Int
 
     init(
         id: UUID = UUID(),
@@ -39,7 +41,8 @@ struct PathEntry: Identifiable, Codable, Hashable {
         tags: [String] = [],
         notes: String = "",
         lastOpenedAt: Date? = nil,
-        createdAt: Date = Date()
+        createdAt: Date = Date(),
+        launchCount: Int = 0
     ) {
         self.id = id
         self.name = name
@@ -49,6 +52,24 @@ struct PathEntry: Identifiable, Codable, Hashable {
         self.notes = notes
         self.lastOpenedAt = lastOpenedAt
         self.createdAt = createdAt
+        self.launchCount = launchCount
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, path, kind, tags, notes, lastOpenedAt, createdAt, launchCount
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        path = try c.decode(String.self, forKey: .path)
+        kind = try c.decodeIfPresent(PathKind.self, forKey: .kind) ?? .project
+        tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
+        notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
+        lastOpenedAt = try c.decodeIfPresent(Date.self, forKey: .lastOpenedAt)
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        launchCount = try c.decodeIfPresent(Int.self, forKey: .launchCount) ?? 0
     }
 
     var exists: Bool {

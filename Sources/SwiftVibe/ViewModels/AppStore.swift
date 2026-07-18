@@ -93,6 +93,7 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// Recently opened (legacy helper).
     var recentEntries: [PathEntry] {
         Array(
             data.entries
@@ -100,6 +101,42 @@ final class AppStore: ObservableObject {
                 .sorted { ($0.lastOpenedAt ?? .distantPast) > ($1.lastOpenedAt ?? .distantPast) }
                 .prefix(data.settings.recentLimit)
         )
+    }
+
+    /// 5 most recently added entries (by createdAt).
+    var recentlyAddedEntries: [PathEntry] {
+        Array(
+            data.entries
+                .sorted { $0.createdAt > $1.createdAt }
+                .prefix(5)
+        )
+    }
+
+    /// 5 most frequently launched (terminal + herdr combined count).
+    var frequentLaunchEntries: [PathEntry] {
+        Array(
+            data.entries
+                .filter { $0.launchCount > 0 }
+                .sorted {
+                    if $0.launchCount != $1.launchCount {
+                        return $0.launchCount > $1.launchCount
+                    }
+                    return ($0.lastOpenedAt ?? .distantPast) > ($1.lastOpenedAt ?? .distantPast)
+                }
+                .prefix(5)
+        )
+    }
+
+    /// Entries that have launch counts (for settings management).
+    var entriesWithLaunchCounts: [PathEntry] {
+        data.entries
+            .filter { $0.launchCount > 0 }
+            .sorted {
+                if $0.launchCount != $1.launchCount {
+                    return $0.launchCount > $1.launchCount
+                }
+                return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
     }
 
     var selectedEntry: PathEntry? {
@@ -229,7 +266,7 @@ final class AppStore: ObservableObject {
                 try await Task.detached(priority: .userInitiated) {
                     try TerminalLauncher.open(path: path, with: terminal)
                 }.value
-                markOpened(entryID: id)
+                recordLaunch(entryID: id)
                 showToast(localization.text("action.open.terminal") + ": \(name)")
             } catch {
                 showToast(error.localizedDescription)
@@ -266,7 +303,7 @@ final class AppStore: ObservableObject {
                         terminal: terminal
                     )
                 }.value
-                markOpened(entryID: id)
+                recordLaunch(entryID: id)
                 switch result {
                 case .focused(let ws):
                     showToast(L.text("herdr.focused") + ": \(name) (\(ws))")
@@ -296,7 +333,24 @@ final class AppStore: ObservableObject {
     func openInFinder(_ entry: PathEntry) {
         guard !entry.path.isEmpty else { return }
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: entry.path)])
-        markOpened(entryID: entry.id)
+        // Finder open does not count as terminal/herdr launch.
+        markSelected(entryID: entry.id)
+    }
+
+    func clearLaunchCount(for id: UUID) {
+        mutate { data in
+            guard let idx = data.entries.firstIndex(where: { $0.id == id }) else { return }
+            data.entries[idx].launchCount = 0
+        }
+    }
+
+    func clearAllLaunchCounts() {
+        mutate { data in
+            for i in data.entries.indices {
+                data.entries[i].launchCount = 0
+            }
+        }
+        showToast(localization.text("settings.counts.cleared"))
     }
 
     func scanTerminals() {
@@ -400,11 +454,21 @@ final class AppStore: ObservableObject {
         }
     }
 
-    private func markOpened(entryID: UUID) {
+    /// Terminal / herdr launch: bump shared counter + last opened.
+    private func recordLaunch(entryID: UUID) {
         mutate { data in
             guard let idx = data.entries.firstIndex(where: { $0.id == entryID }) else { return }
+            data.entries[idx].launchCount += 1
             data.entries[idx].lastOpenedAt = Date()
             data.selectedEntryID = entryID
+        }
+    }
+
+    private func markSelected(entryID: UUID) {
+        mutate { data in
+            guard let idx = data.entries.firstIndex(where: { $0.id == entryID }) else { return }
+            data.selectedEntryID = entryID
+            _ = idx
         }
     }
 

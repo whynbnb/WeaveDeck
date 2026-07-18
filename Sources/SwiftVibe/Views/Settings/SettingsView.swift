@@ -137,6 +137,51 @@ struct SettingsView: View {
                     .disabled(!store.isHerdrAvailable)
                 }
             }
+
+            Section {
+                Text(store.localization.text("settings.counts.hint"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if store.entriesWithLaunchCounts.isEmpty {
+                    Text(store.localization.text("settings.counts.empty"))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(store.entriesWithLaunchCounts) { entry in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.name)
+                                Text(entry.displayPath)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                            Text("\(entry.launchCount)")
+                                .font(.body.monospacedDigit().weight(.medium))
+                                .foregroundStyle(.secondary)
+                            Button(role: .destructive) {
+                                store.clearLaunchCount(for: entry.id)
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                            .help(store.localization.text("settings.counts.clear.one"))
+                        }
+                    }
+
+                    Button(role: .destructive) {
+                        store.clearAllLaunchCounts()
+                    } label: {
+                        Label(
+                            store.localization.text("settings.counts.clear.all"),
+                            systemImage: "trash"
+                        )
+                    }
+                }
+            } header: {
+                Text(store.localization.text("settings.counts"))
+            }
         }
         .formStyle(.grouped)
         .navigationTitle(store.localization.text("nav.settings"))

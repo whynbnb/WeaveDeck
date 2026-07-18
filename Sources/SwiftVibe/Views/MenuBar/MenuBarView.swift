@@ -15,25 +15,33 @@ struct MenuBarView: View {
 
         Divider()
 
-        Menu(store.localization.text("menu.recent")) {
-            if store.recentEntries.isEmpty {
-                Text(store.localization.text("menu.no.recent"))
-            } else {
-                ForEach(store.recentEntries) { entry in
-                    Menu(entry.name) {
-                        Button(store.localization.text("action.open.terminal")) {
-                            store.openEntry(entry)
-                        }
-                        if store.isHerdrActive {
-                            Button(store.localization.text("action.open.herdr")) {
-                                store.openInHerdr(entry)
-                            }
-                        }
-                        Button(store.localization.text("action.open.finder")) {
-                            store.openInFinder(entry)
-                        }
-                    }
-                }
+        // Flat list: 5 recently added
+        Text(store.localization.text("menu.recent.added"))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+        if store.recentlyAddedEntries.isEmpty {
+            Text(store.localization.text("menu.no.recent"))
+                .foregroundStyle(.secondary)
+        } else {
+            ForEach(store.recentlyAddedEntries) { entry in
+                flatEntryButton(entry)
+            }
+        }
+
+        Divider()
+
+        // Flat list: 5 most launched (terminal + herdr)
+        Text(store.localization.text("menu.frequent"))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+        if store.frequentLaunchEntries.isEmpty {
+            Text(store.localization.text("menu.no.frequent"))
+                .foregroundStyle(.secondary)
+        } else {
+            ForEach(store.frequentLaunchEntries) { entry in
+                flatEntryButton(entry, showCount: true)
             }
         }
 
@@ -41,6 +49,24 @@ struct MenuBarView: View {
 
         Button(store.localization.text("action.quit")) {
             NSApp.terminate(nil)
+        }
+    }
+
+    @ViewBuilder
+    private func flatEntryButton(_ entry: PathEntry, showCount: Bool = false) -> some View {
+        Button {
+            // Prefer herdr when active, otherwise terminal.
+            if store.isHerdrActive {
+                store.openInHerdr(entry)
+            } else {
+                store.openEntry(entry)
+            }
+        } label: {
+            if showCount {
+                Text("\(entry.name)  (\(entry.launchCount))")
+            } else {
+                Text(entry.name)
+            }
         }
     }
 }
