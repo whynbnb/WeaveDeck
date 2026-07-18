@@ -4,7 +4,9 @@ import SwiftUI
 @main
 struct SwiftVibeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var store = AppStore()
+
+    /// Same store instance as AppDelegate (status item + UI share state).
+    private var store: AppStore { appDelegate.store }
 
     var body: some Scene {
         Window("SwiftVibe", id: WindowManager.mainWindowID) {
@@ -12,9 +14,6 @@ struct SwiftVibeApp: App {
                 .environmentObject(store)
                 .environmentObject(store.localization)
                 .background(OpenWindowRegistrar())
-                .onAppear {
-                    StatusItemController.shared.install(store: store)
-                }
                 .onReceive(store.$data.map(\.settings.showMenuBarIcon).removeDuplicates()) { visible in
                     StatusItemController.shared.setVisible(visible)
                 }
@@ -24,18 +23,12 @@ struct SwiftVibeApp: App {
             CommandGroup(replacing: .newItem) {}
         }
 
-        // AppKit NSStatusItem handles the menu bar icon + menu (system alignment).
-        // Avoid SwiftUI MenuBarExtra here — unstable menu styling on macOS 26/27.
-
         Settings {
             SettingsView()
                 .environmentObject(store)
                 .environmentObject(store.localization)
                 .preferredColorScheme(store.data.settings.theme.colorScheme)
                 .background(OpenWindowRegistrar())
-                .onAppear {
-                    StatusItemController.shared.install(store: store)
-                }
         }
     }
 }

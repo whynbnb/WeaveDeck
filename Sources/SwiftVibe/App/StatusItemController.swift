@@ -1,166 +1,179 @@
 import AppKit
 
-/// Native menu-bar status item with system menu anchoring.
+/// Pure AppKit status item + native hierarchical NSMenu.
 @MainActor
 final class StatusItemController: NSObject, NSMenuDelegate {
     static let shared = StatusItemController()
 
-    /// Stable autosave key so macOS remembers preferred menu-bar position.
-    private static let autosaveName = "SwiftVibe.StatusItem"
-
     private var statusItem: NSStatusItem?
     private weak var store: AppStore?
-    private let menu = NSMenu()
+    private var didInstall = false
 
     private override init() {
         super.init()
-        menu.delegate = self
-        menu.autoenablesItems = false
     }
 
     func install(store: AppStore) {
         self.store = store
+        guard !didInstall else {
+            setVisible(store.data.settings.showMenuBarIcon)
+            return
+        }
+        didInstall = true
 
-        if statusItem == nil {
-            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-
-            // Let the system persist/restore the preferred slot in the menu bar.
-            item.autosaveName = Self.autosaveName
-
-            if let button = item.button {
-                let image = NSImage(
-                    systemSymbolName: "sparkles.rectangle.stack.fill",
-                    accessibilityDescription: "SwiftVibe"
-                )
-                image?.isTemplate = true
-                // Consistent size for menu bar.
-                image?.size = NSSize(width: 18, height: 18)
-                button.image = image
-                button.imagePosition = .imageOnly
-                button.toolTip = "SwiftVibe"
-                button.setButtonType(.momentaryLight)
-            }
-
-            // System attaches menu under this status item (correct anchor).
-            item.menu = menu
-            statusItem = item
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = item.button {
+            let image = NSImage(
+                systemSymbolName: "sparkles.rectangle.stack.fill",
+                accessibilityDescription: "SwiftVibe"
+            )
+            image?.isTemplate = true
+            image?.size = NSSize(width: 18, height: 18)
+            button.image = image
+            button.imagePosition = .imageOnly
+            button.toolTip = "SwiftVibe"
         }
 
+        let menu = NSMenu()
+        menu.delegate = self
+        menu.autoenablesItems = false
+        item.menu = menu
+        statusItem = item
         setVisible(store.data.settings.showMenuBarIcon)
     }
 
     func setVisible(_ visible: Bool) {
-        // Prefer isVisible when available; recreate if needed.
-        if let item = statusItem {
-            item.isVisible = visible
-            if visible, item.menu == nil {
-                item.menu = menu
-            }
-        }
+        statusItem?.isVisible = visible
     }
 
-    // Rebuild only when the menu is about to open.
     func menuNeedsUpdate(_ menu: NSMenu) {
-        rebuildMenu()
+        rebuild(menu)
     }
 
-    private func rebuildMenu() {
+    private func rebuild(_ menu: NSMenu) {
         guard let store else { return }
         let L = store.localization
         menu.removeAllItems()
 
-        addAction(L.text("action.show.window"), #selector(showMainWindowAction))
+        add(menu, L.text("action.show.window"), #selector(showMainWindowAction))
         menu.addItem(.separator())
 
-        addHeader(L.text("menu.recent.added"))
+        addHeader(menu, L.text("menu.recent.added"))
         let recent = store.recentlyAddedEntries
         if recent.isEmpty {
-            addDisabled(L.text("menu.no.recent"))
+            addDisabled(menu, L.text("menu.no.recent"))
         } else {
-            for entry in recent {
-                addEntry(entry, showCount: false)
-            }
+            recent.forEach { addEntry(menu, $0, showCount: false) }
         }
 
         menu.addItem(.separator())
 
-        addHeader(L.text("menu.frequent"))
+        addHeader(menu, L.text("menu.frequent"))
         let frequent = store.frequentLaunchEntries
         if frequent.isEmpty {
-            addDisabled(L.text("menu.no.frequent"))
+            addDisabled(menu, L.text("menu.no.frequent"))
         } else {
-            for entry in frequent {
-                addEntry(entry, showCount: true)
-            }
+            frequent.forEach { addEntry(menu, $0, showCount: true) }
         }
 
         menu.addItem(.separator())
-        addAction(L.text("action.quit"), #selector(quitAction), key: "q")
+        add(menu, L.text("action.quit"), #selector(quitAction), key: "q")
     }
 
-    private func addHeader(_ title: String) {
+    private func addHeader(_ menu: NSMenu, _ title: String) {
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         item.isEnabled = false
         menu.addItem(item)
     }
 
-    private func addDisabled(_ title: String) {
+    private func addDisabled(_ menu: NSMenu, _ title: String) {
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         item.isEnabled = false
         menu.addItem(item)
     }
 
-    private func addAction(_ title: String, _ action: Selector, key: String = "") {
+    private func add(_ menu: NSMenu, _ title: String, _ action: Selector, key: String = "") {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.target = self
         item.isEnabled = true
         menu.addItem(item)
     }
 
-    private func addEntry(_ entry: PathEntry, showCount: Bool) {
-        let title = showCount
-            ? "\(entry.name)  (\(entry.launchCount))"
-            : entry.name
-
+    private func addEntry(_ menu: NSMenu, _ entry: PathEntry, showCount: Bool) {
+        let title = showCount ? "\(entry.name)  (\(entry.launchCount))" : entry.name
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.isEnabled = true
+        item.isEnabled = !entry.path.isEmpty
+        item.representedObject = entry.id.uuidString
+        item.submenu = makeSubmenu(for: entry)
+        menu.addItem(item)
+    }
+
+    /// Submenu: Terminal / herdr / Finder.
+    /// Preferred action is listed first and marked with a star icon.
+    private func makeSubmenu(for entry: PathEntry) -> NSMenu {
         let sub = NSMenu()
         sub.autoenablesItems = false
+        let L = store?.localization
+        let preferred = resolvedClickAction()
+        let id = entry.id.uuidString
+        let enabled = !entry.path.isEmpty
 
-        let terminal = NSMenuItem(
-            title: store?.localization.text("action.open.terminal") ?? "Terminal",
-            action: #selector(openTerminalAction(_:)),
-            keyEquivalent: ""
-        )
-        terminal.target = self
-        terminal.representedObject = entry.id.uuidString
-        terminal.isEnabled = !entry.path.isEmpty
-        sub.addItem(terminal)
-
+        var actions: [(MenuBarClickAction, String, Selector)] = [
+            (.terminal, L?.text("action.open.terminal") ?? "Terminal", #selector(openTerminalAction(_:))),
+            (.finder, L?.text("action.open.finder") ?? "Finder", #selector(openFinderAction(_:)))
+        ]
         if store?.isHerdrActive == true {
-            let herdr = NSMenuItem(
-                title: store?.localization.text("action.open.herdr") ?? "herdr",
-                action: #selector(openHerdrAction(_:)),
-                keyEquivalent: ""
+            actions.insert(
+                (.herdr, L?.text("action.open.herdr") ?? "herdr", #selector(openHerdrAction(_:))),
+                at: 1
             )
-            herdr.target = self
-            herdr.representedObject = entry.id.uuidString
-            herdr.isEnabled = !entry.path.isEmpty
-            sub.addItem(herdr)
         }
 
-        let finder = NSMenuItem(
-            title: store?.localization.text("action.open.finder") ?? "Finder",
-            action: #selector(openFinderAction(_:)),
-            keyEquivalent: ""
-        )
-        finder.target = self
-        finder.representedObject = entry.id.uuidString
-        finder.isEnabled = !entry.path.isEmpty
-        sub.addItem(finder)
+        // Preferred first for least thinking; star icon emphasizes it.
+        actions.sort { a, b in
+            if a.0 == preferred { return true }
+            if b.0 == preferred { return false }
+            return false
+        }
 
-        item.submenu = sub
-        menu.addItem(item)
+        for (kind, title, sel) in actions {
+            sub.addItem(
+                optionItem(
+                    title: title,
+                    action: sel,
+                    entryID: id,
+                    enabled: enabled,
+                    emphasized: kind == preferred
+                )
+            )
+        }
+
+        return sub
+    }
+
+    private func optionItem(
+        title: String,
+        action: Selector,
+        entryID: String,
+        enabled: Bool,
+        emphasized: Bool
+    ) -> NSMenuItem {
+        // Use a Unicode star in the title — SF Symbol menu images are easy to miss / not render.
+        let displayTitle = emphasized ? "★  \(title)" : "     \(title)"
+        let item = NSMenuItem(title: displayTitle, action: action, keyEquivalent: "")
+        item.target = self
+        item.representedObject = entryID
+        item.isEnabled = enabled
+        return item
+    }
+
+    private func resolvedClickAction() -> MenuBarClickAction {
+        guard let store else { return .terminal }
+        var action = store.data.settings.menuBarClickAction
+        if action == .herdr, !store.isHerdrActive {
+            action = .terminal
+        }
+        return action
     }
 
     private func entry(from sender: NSMenuItem) -> PathEntry? {

@@ -78,9 +78,29 @@ struct SettingsView: View {
                 }
 
                 Toggle(store.localization.text("settings.menubar"), isOn: menuBarBinding)
+
+                Picker(
+                    store.localization.text("settings.menubar.click"),
+                    selection: menuBarClickBinding
+                ) {
+                    ForEach(availableClickActions) { action in
+                        Text(store.localization.text(action.displayKey)).tag(action)
+                    }
+                }
+
+                Text(store.localization.text("settings.menubar.click.hint"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
+    }
+
+    private var availableClickActions: [MenuBarClickAction] {
+        if store.isHerdrActive {
+            return MenuBarClickAction.allCases
+        }
+        return MenuBarClickAction.allCases.filter { $0 != .herdr }
     }
 
     private var launchersTab: some View {
@@ -287,6 +307,19 @@ struct SettingsView: View {
         Binding(
             get: { store.data.settings.showMenuBarIcon },
             set: { value in store.updateSettings { $0.showMenuBarIcon = value } }
+        )
+    }
+
+    private var menuBarClickBinding: Binding<MenuBarClickAction> {
+        Binding(
+            get: {
+                let current = store.data.settings.menuBarClickAction
+                if current == .herdr, !store.isHerdrActive {
+                    return .terminal
+                }
+                return current
+            },
+            set: { value in store.updateSettings { $0.menuBarClickAction = value } }
         )
     }
 

@@ -41,6 +41,23 @@ enum AppLanguage: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// Default action when clicking a path in the menu bar (without opening submenu).
+enum MenuBarClickAction: String, Codable, CaseIterable, Identifiable {
+    case terminal
+    case herdr
+    case finder
+
+    var id: String { rawValue }
+
+    var displayKey: String {
+        switch self {
+        case .terminal: return "settings.menubar.click.terminal"
+        case .herdr: return "settings.menubar.click.herdr"
+        case .finder: return "settings.menubar.click.finder"
+        }
+    }
+}
+
 struct AppSettings: Codable, Equatable {
     var theme: AppTheme
     var language: AppLanguage
@@ -48,6 +65,8 @@ struct AppSettings: Codable, Equatable {
     var defaultTerminalID: UUID?
     var terminals: [TerminalApp]
     var showMenuBarIcon: Bool
+    /// Click path items in menu bar → run this action immediately.
+    var menuBarClickAction: MenuBarClickAction
     var launchAtLogin: Bool
     var recentLimit: Int
     /// Master switch for herdr integration.
@@ -63,6 +82,7 @@ struct AppSettings: Codable, Equatable {
         defaultTerminalID: nil,
         terminals: [],
         showMenuBarIcon: true,
+        menuBarClickAction: .terminal,
         launchAtLogin: false,
         recentLimit: 8,
         herdrEnabled: true,
@@ -72,7 +92,7 @@ struct AppSettings: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case theme, language, defaultTerminalID, terminals
-        case showMenuBarIcon, launchAtLogin, recentLimit
+        case showMenuBarIcon, menuBarClickAction, launchAtLogin, recentLimit
         case herdrEnabled, herdrPath, herdrUseNamedSession
     }
 
@@ -82,6 +102,7 @@ struct AppSettings: Codable, Equatable {
         defaultTerminalID: UUID?,
         terminals: [TerminalApp],
         showMenuBarIcon: Bool,
+        menuBarClickAction: MenuBarClickAction,
         launchAtLogin: Bool,
         recentLimit: Int,
         herdrEnabled: Bool,
@@ -93,6 +114,7 @@ struct AppSettings: Codable, Equatable {
         self.defaultTerminalID = defaultTerminalID
         self.terminals = terminals
         self.showMenuBarIcon = showMenuBarIcon
+        self.menuBarClickAction = menuBarClickAction
         self.launchAtLogin = launchAtLogin
         self.recentLimit = recentLimit
         self.herdrEnabled = herdrEnabled
@@ -107,6 +129,7 @@ struct AppSettings: Codable, Equatable {
         defaultTerminalID = try c.decodeIfPresent(UUID.self, forKey: .defaultTerminalID)
         terminals = try c.decodeIfPresent([TerminalApp].self, forKey: .terminals) ?? []
         showMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? true
+        menuBarClickAction = try c.decodeIfPresent(MenuBarClickAction.self, forKey: .menuBarClickAction) ?? .terminal
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
         recentLimit = try c.decodeIfPresent(Int.self, forKey: .recentLimit) ?? 8
         herdrEnabled = try c.decodeIfPresent(Bool.self, forKey: .herdrEnabled) ?? true

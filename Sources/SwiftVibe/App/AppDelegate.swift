@@ -1,9 +1,21 @@
 import AppKit
 
+/// Owns the shared AppStore and installs the status item at true app launch.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    /// Single source of truth for the whole process.
+    let store = AppStore()
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Regular app (Dock + status item). Keep this early.
         NSApp.setActivationPolicy(.regular)
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Install status item once, at launch — not when a window appears.
+        StatusItemController.shared.install(store: store)
+        StatusItemController.shared.setVisible(store.data.settings.showMenuBarIcon)
+
         DispatchQueue.main.async {
             NSApp.activate(ignoringOtherApps: true)
         }

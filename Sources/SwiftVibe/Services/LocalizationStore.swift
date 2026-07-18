@@ -97,6 +97,15 @@ final class LocalizationStore: ObservableObject {
             "settings.language.english": ["en": "English", "zh-Hans": "English"],
             "settings.language.chinese": ["en": "简体中文", "zh-Hans": "简体中文"],
             "settings.menubar": ["en": "Show menu bar icon", "zh-Hans": "显示菜单栏图标"],
+            "settings.menubar.click": ["en": "Menu item click action", "zh-Hans": "菜单项点击动作"],
+            "settings.menubar.click.hint": [
+                "en": "The default method is first and marked with ★ in each path submenu.",
+                "zh-Hans": "展开路径 › 后，带 ★ 且排在最前的就是默认打开方式。"
+            ],
+            "settings.menubar.click.terminal": ["en": "Open in Terminal", "zh-Hans": "在终端打开"],
+            "settings.menubar.click.herdr": ["en": "Open in herdr", "zh-Hans": "在 herdr 中打开"],
+            "settings.menubar.click.finder": ["en": "Reveal in Finder", "zh-Hans": "在 Finder 中显示"],
+            "settings.menubar.click.default.mark": ["en": "Default", "zh-Hans": "默认"],
             "settings.default.terminal": ["en": "Default Terminal", "zh-Hans": "默认终端"],
             "settings.scan.hint": [
                 "en": "Scan installed terminal apps, or add one manually for quick project open.",
