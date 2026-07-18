@@ -7,25 +7,25 @@ struct SwiftVibeApp: App {
     @StateObject private var store = AppStore()
 
     var body: some Scene {
-        // Single-instance window — openWindow reuses it instead of stacking copies.
-        Window(store.localization.text("app.name"), id: WindowManager.mainWindowID) {
+        Window("SwiftVibe", id: WindowManager.mainWindowID) {
             MainWindowView()
                 .environmentObject(store)
                 .environmentObject(store.localization)
                 .background(OpenWindowRegistrar())
+                .onAppear {
+                    StatusItemController.shared.install(store: store)
+                }
+                .onReceive(store.$data.map(\.settings.showMenuBarIcon).removeDuplicates()) { visible in
+                    StatusItemController.shared.setVisible(visible)
+                }
         }
         .defaultSize(width: 1100, height: 720)
         .commands {
             CommandGroup(replacing: .newItem) {}
         }
 
-        MenuBarExtra("SwiftVibe", systemImage: "sparkles.rectangle.stack.fill") {
-            MenuBarView()
-                .environmentObject(store)
-                .environmentObject(store.localization)
-                .background(OpenWindowRegistrar())
-        }
-        .menuBarExtraStyle(.menu)
+        // AppKit NSStatusItem handles the menu bar icon + menu (system alignment).
+        // Avoid SwiftUI MenuBarExtra here — unstable menu styling on macOS 26/27.
 
         Settings {
             SettingsView()
@@ -33,11 +33,13 @@ struct SwiftVibeApp: App {
                 .environmentObject(store.localization)
                 .preferredColorScheme(store.data.settings.theme.colorScheme)
                 .background(OpenWindowRegistrar())
+                .onAppear {
+                    StatusItemController.shared.install(store: store)
+                }
         }
     }
 }
 
-/// Keeps a single openWindow registration for recreating the main Window after close.
 private struct OpenWindowRegistrar: View {
     @Environment(\.openWindow) private var openWindow
 
@@ -49,9 +51,6 @@ private struct OpenWindowRegistrar: View {
                 WindowManager.openMainWindowAction = {
                     openWindow(id: WindowManager.mainWindowID)
                 }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .showMainWindow)) { _ in
-                openWindow(id: WindowManager.mainWindowID)
             }
     }
 }

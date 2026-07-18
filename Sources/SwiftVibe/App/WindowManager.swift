@@ -11,10 +11,10 @@ enum WindowManager {
 
     private static var isOpening = false
 
-    /// Registered by a SwiftUI view that owns `openWindow`.
+    /// Set by a SwiftUI view that has `openWindow`.
     static var openMainWindowAction: (() -> Void)?
 
-    /// Show existing main window, or open the single-instance Window scene once.
+    /// Bring existing main window forward, or open the single `Window` scene once.
     static func showMainWindow() {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
@@ -24,14 +24,12 @@ enum WindowManager {
             return
         }
 
-        // Avoid stacked openWindow calls.
         guard !isOpening else { return }
         isOpening = true
 
         openMainWindowAction?()
-        NotificationCenter.default.post(name: .showMainWindow, object: nil)
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
             isOpening = false
             if let window = findMainWindow() {
                 present(window)
@@ -74,7 +72,6 @@ enum WindowManager {
             return false
         }
 
-        // Settings and other small panels.
         let size = window.frame.size
         if size.width < 500 || size.height < 400 {
             return false

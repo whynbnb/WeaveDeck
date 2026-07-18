@@ -1,46 +1,35 @@
 import AppKit
 import SwiftUI
 
+/// MenuBarExtra content for macOS 26/27.
+/// Do NOT use `.environmentObject` here — it can stack-overflow in menu styling.
 struct MenuBarView: View {
-    @EnvironmentObject private var store: AppStore
+    @ObservedObject var store: AppStore
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        let recent = store.recentlyAddedEntries
+        let frequent = store.frequentLaunchEntries
+
         Button(store.localization.text("action.show.window")) {
             showMainWindow()
         }
 
-        Divider()
-
-        Text(store.localization.text("menu.recent.added"))
-            .font(.caption)
-            .foregroundStyle(.secondary)
-
-        if store.recentlyAddedEntries.isEmpty {
+        if recent.isEmpty {
             Text(store.localization.text("menu.no.recent"))
-                .foregroundStyle(.secondary)
         } else {
-            ForEach(store.recentlyAddedEntries) { entry in
-                flatEntryButton(entry)
+            ForEach(recent) { entry in
+                Button(entry.name) { launch(entry) }
             }
         }
 
-        Divider()
-
-        Text(store.localization.text("menu.frequent"))
-            .font(.caption)
-            .foregroundStyle(.secondary)
-
-        if store.frequentLaunchEntries.isEmpty {
+        if frequent.isEmpty {
             Text(store.localization.text("menu.no.frequent"))
-                .foregroundStyle(.secondary)
         } else {
-            ForEach(store.frequentLaunchEntries) { entry in
-                flatEntryButton(entry, showCount: true)
+            ForEach(frequent) { entry in
+                Button("\(entry.name) (\(entry.launchCount))") { launch(entry) }
             }
         }
-
-        Divider()
 
         Button(store.localization.text("action.quit")) {
             NSApp.terminate(nil)
@@ -53,27 +42,17 @@ struct MenuBarView: View {
     }
 
     private func showMainWindow() {
-        // Always go through one path to avoid stacked openWindow calls.
         WindowManager.openMainWindowAction = {
             openWindow(id: WindowManager.mainWindowID)
         }
         WindowManager.showMainWindow()
     }
 
-    @ViewBuilder
-    private func flatEntryButton(_ entry: PathEntry, showCount: Bool = false) -> some View {
-        Button {
-            if store.isHerdrActive {
-                store.openInHerdr(entry)
-            } else {
-                store.openEntry(entry)
-            }
-        } label: {
-            if showCount {
-                Text("\(entry.name)  (\(entry.launchCount))")
-            } else {
-                Text(entry.name)
-            }
+    private func launch(_ entry: PathEntry) {
+        if store.isHerdrActive {
+            store.openInHerdr(entry)
+        } else {
+            store.openEntry(entry)
         }
     }
 }
