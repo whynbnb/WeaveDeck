@@ -91,6 +91,36 @@ struct SettingsView: View {
                 Text(store.localization.text("settings.menubar.click.hint"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+
+                Stepper(
+                    value: recentLimitBinding,
+                    in: AppSettings.menuListMin...AppSettings.menuListMax
+                ) {
+                    HStack {
+                        Text(store.localization.text("settings.menubar.recent.limit"))
+                        Spacer()
+                        Text("\(store.data.settings.recentLimit)")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                }
+
+                Stepper(
+                    value: frequentLimitBinding,
+                    in: AppSettings.menuListMin...AppSettings.menuListMax
+                ) {
+                    HStack {
+                        Text(store.localization.text("settings.menubar.frequent.limit"))
+                        Spacer()
+                        Text("\(store.data.settings.frequentLimit)")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                }
+
+                Text(store.localization.text("settings.menubar.limits.hint"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -320,6 +350,24 @@ struct SettingsView: View {
                 return current
             },
             set: { value in store.updateSettings { $0.menuBarClickAction = value } }
+        )
+    }
+
+    private var recentLimitBinding: Binding<Int> {
+        Binding(
+            get: { store.data.settings.recentLimit },
+            set: { value in
+                store.updateSettings { $0.recentLimit = AppSettings.clampMenuLimit(value) }
+            }
+        )
+    }
+
+    private var frequentLimitBinding: Binding<Int> {
+        Binding(
+            get: { store.data.settings.frequentLimit },
+            set: { value in
+                store.updateSettings { $0.frequentLimit = AppSettings.clampMenuLimit(value) }
+            }
         )
     }
 

@@ -68,13 +68,19 @@ struct AppSettings: Codable, Equatable {
     /// Click path items in menu bar → run this action immediately.
     var menuBarClickAction: MenuBarClickAction
     var launchAtLogin: Bool
+    /// Menu bar "Recently Added" count (also used by recent-opened helper).
     var recentLimit: Int
+    /// Menu bar "Frequently Opened" count.
+    var frequentLimit: Int
     /// Master switch for herdr integration.
     var herdrEnabled: Bool
     /// Optional absolute path to herdr binary; empty = auto-detect.
     var herdrPath: String
     /// Use `herdr --session <entry-name>` for reattachable sessions.
     var herdrUseNamedSession: Bool
+
+    static let menuListMin = 1
+    static let menuListMax = 20
 
     static let `default` = AppSettings(
         theme: .system,
@@ -84,7 +90,8 @@ struct AppSettings: Codable, Equatable {
         showMenuBarIcon: true,
         menuBarClickAction: .terminal,
         launchAtLogin: false,
-        recentLimit: 8,
+        recentLimit: 5,
+        frequentLimit: 5,
         herdrEnabled: true,
         herdrPath: "",
         herdrUseNamedSession: true
@@ -92,7 +99,7 @@ struct AppSettings: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case theme, language, defaultTerminalID, terminals
-        case showMenuBarIcon, menuBarClickAction, launchAtLogin, recentLimit
+        case showMenuBarIcon, menuBarClickAction, launchAtLogin, recentLimit, frequentLimit
         case herdrEnabled, herdrPath, herdrUseNamedSession
     }
 
@@ -105,6 +112,7 @@ struct AppSettings: Codable, Equatable {
         menuBarClickAction: MenuBarClickAction,
         launchAtLogin: Bool,
         recentLimit: Int,
+        frequentLimit: Int,
         herdrEnabled: Bool,
         herdrPath: String,
         herdrUseNamedSession: Bool
@@ -116,7 +124,8 @@ struct AppSettings: Codable, Equatable {
         self.showMenuBarIcon = showMenuBarIcon
         self.menuBarClickAction = menuBarClickAction
         self.launchAtLogin = launchAtLogin
-        self.recentLimit = recentLimit
+        self.recentLimit = Self.clampMenuLimit(recentLimit)
+        self.frequentLimit = Self.clampMenuLimit(frequentLimit)
         self.herdrEnabled = herdrEnabled
         self.herdrPath = herdrPath
         self.herdrUseNamedSession = herdrUseNamedSession
@@ -131,9 +140,15 @@ struct AppSettings: Codable, Equatable {
         showMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? true
         menuBarClickAction = try c.decodeIfPresent(MenuBarClickAction.self, forKey: .menuBarClickAction) ?? .terminal
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
-        recentLimit = try c.decodeIfPresent(Int.self, forKey: .recentLimit) ?? 8
+        // Legacy default was 8 for recentLimit but menu always showed 5.
+        recentLimit = Self.clampMenuLimit(try c.decodeIfPresent(Int.self, forKey: .recentLimit) ?? 5)
+        frequentLimit = Self.clampMenuLimit(try c.decodeIfPresent(Int.self, forKey: .frequentLimit) ?? 5)
         herdrEnabled = try c.decodeIfPresent(Bool.self, forKey: .herdrEnabled) ?? true
         herdrPath = try c.decodeIfPresent(String.self, forKey: .herdrPath) ?? ""
         herdrUseNamedSession = try c.decodeIfPresent(Bool.self, forKey: .herdrUseNamedSession) ?? true
+    }
+
+    static func clampMenuLimit(_ value: Int) -> Int {
+        min(max(value, menuListMin), menuListMax)
     }
 }

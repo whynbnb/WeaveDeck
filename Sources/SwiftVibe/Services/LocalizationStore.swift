@@ -139,6 +139,18 @@ final class LocalizationStore: ObservableObject {
             "settings.menubar.click.herdr": ["en": "Open in herdr", "zh-Hans": "在 herdr 中打开"],
             "settings.menubar.click.finder": ["en": "Reveal in Finder", "zh-Hans": "在 Finder 中显示"],
             "settings.menubar.click.default.mark": ["en": "Default", "zh-Hans": "默认"],
+            "settings.menubar.recent.limit": [
+                "en": "Recently Added count",
+                "zh-Hans": "最近添加条数"
+            ],
+            "settings.menubar.frequent.limit": [
+                "en": "Frequently Opened count",
+                "zh-Hans": "常启动条数"
+            ],
+            "settings.menubar.limits.hint": [
+                "en": "How many paths appear in each menu bar section (1–20).",
+                "zh-Hans": "菜单栏各分区显示的路径数量（1–20）。"
+            ],
             "settings.default.terminal": ["en": "Default Terminal", "zh-Hans": "默认终端"],
             "settings.scan.hint": [
                 "en": "Scan installed terminal apps, or add one manually for quick project open.",

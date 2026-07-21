@@ -95,26 +95,29 @@ final class AppStore: ObservableObject {
 
     /// Recently opened (legacy helper).
     var recentEntries: [PathEntry] {
-        Array(
+        let limit = AppSettings.clampMenuLimit(data.settings.recentLimit)
+        return Array(
             data.entries
                 .filter { $0.lastOpenedAt != nil }
                 .sorted { ($0.lastOpenedAt ?? .distantPast) > ($1.lastOpenedAt ?? .distantPast) }
-                .prefix(data.settings.recentLimit)
+                .prefix(limit)
         )
     }
 
-    /// 5 most recently added entries (by createdAt).
+    /// Most recently added entries (by createdAt); count from settings.recentLimit.
     var recentlyAddedEntries: [PathEntry] {
-        Array(
+        let limit = AppSettings.clampMenuLimit(data.settings.recentLimit)
+        return Array(
             data.entries
                 .sorted { $0.createdAt > $1.createdAt }
-                .prefix(5)
+                .prefix(limit)
         )
     }
 
-    /// 5 most frequently launched (terminal + herdr combined count).
+    /// Most frequently launched (terminal + herdr); count from settings.frequentLimit.
     var frequentLaunchEntries: [PathEntry] {
-        Array(
+        let limit = AppSettings.clampMenuLimit(data.settings.frequentLimit)
+        return Array(
             data.entries
                 .filter { $0.launchCount > 0 }
                 .sorted {
@@ -123,7 +126,7 @@ final class AppStore: ObservableObject {
                     }
                     return ($0.lastOpenedAt ?? .distantPast) > ($1.lastOpenedAt ?? .distantPast)
                 }
-                .prefix(5)
+                .prefix(limit)
         )
     }
 
