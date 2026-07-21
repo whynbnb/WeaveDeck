@@ -91,13 +91,22 @@ struct WorkspaceBrowserView: View {
                             : Color.clear
                     )
                     .contextMenu {
+                        if node.isDirectory {
+                            Button(store.localization.text("workspace.action.add.library")) {
+                                store.beginAddEntry(path: node.path)
+                            }
+                            if store.isHerdrActive {
+                                Button(store.localization.text("action.open.herdr")) {
+                                    store.openPathInHerdr(path: node.path)
+                                }
+                            }
+                            Button(store.localization.text("action.open.terminal")) {
+                                store.openPathInTerminal(node.path)
+                            }
+                            Divider()
+                        }
                         Button(store.localization.text("action.open.finder")) {
                             reveal(node)
-                        }
-                        if node.isDirectory {
-                            Button(store.localization.text("action.open.terminal")) {
-                                openTerminal(at: node.path)
-                            }
                         }
                     }
                 }
@@ -158,19 +167,6 @@ struct WorkspaceBrowserView: View {
 
     private func reveal(_ node: FileSystemNode) {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: node.path)])
-    }
-
-    private func openTerminal(at path: String) {
-        let terminal = store.defaultTerminal
-        Task {
-            do {
-                try await Task.detached(priority: .userInitiated) {
-                    try TerminalLauncher.open(path: path, with: terminal)
-                }.value
-            } catch {
-                store.showToast(error.localizedDescription)
-            }
-        }
     }
 }
 

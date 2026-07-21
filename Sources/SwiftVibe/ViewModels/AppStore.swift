@@ -279,18 +279,28 @@ final class AppStore: ObservableObject {
 
     /// Open entry in herdr: focus/create workspace on running server, else launch TUI.
     func openInHerdr(_ entry: PathEntry) {
+        openPathInHerdr(path: entry.path, label: entry.name, recordEntryID: entry.id)
+    }
+
+    /// Open any directory path in herdr (e.g. monorepo subfolder from the tree).
+    /// If path matches a library entry, reuses it and bumps launch count.
+    func openPathInHerdr(path: String, label: String? = nil, recordEntryID: UUID? = nil) {
         guard isHerdrActive else {
             showToast(localization.text("settings.herdr.status.missing"))
             return
         }
-        guard !entry.path.isEmpty else {
+        let expanded = (path as NSString).expandingTildeInPath
+        guard !expanded.isEmpty, FileManager.default.fileExists(atPath: expanded) else {
             showToast(localization.text("status.missing"))
             return
         }
+
+        let matched = data.entries.first { $0.path == expanded }
+        let name = label
+            ?? matched?.name
+            ?? URL(fileURLWithPath: expanded).lastPathComponent
+        let entryID = recordEntryID ?? matched?.id
         let terminal = defaultTerminal
-        let path = entry.path
-        let name = entry.name
-        let id = entry.id
         let binary = data.settings.herdrPath
         let session: String? = data.settings.herdrUseNamedSession ? name : nil
         let L = localization
@@ -299,14 +309,16 @@ final class AppStore: ObservableObject {
             do {
                 let result = try await Task.detached(priority: .userInitiated) {
                     try HerdrLauncher.open(
-                        path: path,
+                        path: expanded,
                         label: name,
                         sessionName: session,
                         herdrBinary: binary.isEmpty ? nil : binary,
                         terminal: terminal
                     )
                 }.value
-                recordLaunch(entryID: id)
+                if let entryID {
+                    recordLaunch(entryID: entryID)
+                }
                 switch result {
                 case .focused(let ws):
                     showToast(L.text("herdr.focused") + ": \(name) (\(ws))")
@@ -315,6 +327,31 @@ final class AppStore: ObservableObject {
                 case .launchedTUI:
                     showToast(L.text("action.open.herdr") + ": \(name)")
                 }
+            } catch {
+                showToast(error.localizedDescription)
+            }
+        }
+    }
+
+    /// Open any directory in the default terminal (no launch count unless library match).
+    func openPathInTerminal(_ path: String) {
+        let expanded = (path as NSString).expandingTildeInPath
+        guard !expanded.isEmpty else {
+            showToast(localization.text("status.missing"))
+            return
+        }
+        let terminal = defaultTerminal
+        let matchedID = data.entries.first { $0.path == expanded }?.id
+        let name = URL(fileURLWithPath: expanded).lastPathComponent
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try TerminalLauncher.open(path: expanded, with: terminal)
+                }.value
+                if let matchedID {
+                    recordLaunch(entryID: matchedID)
+                }
+                showToast(localization.text("action.open.terminal") + ": \(name)")
             } catch {
                 showToast(error.localizedDescription)
             }

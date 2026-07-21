@@ -183,6 +183,10 @@ final class LocalizationStore: ObservableObject {
             "workspace.scanning": ["en": "Scanning folder…", "zh-Hans": "正在扫描文件夹…"],
             "workspace.refresh": ["en": "Refresh", "zh-Hans": "刷新"],
             "workspace.empty": ["en": "This workspace folder is empty.", "zh-Hans": "该工作区目录为空。"],
+            "workspace.action.add.library": [
+                "en": "Add to Library",
+                "zh-Hans": "加入路径库"
+            ],
             "workspace.truncated": ["en": "truncated", "zh-Hans": "已截断"],
             "workspace.item.info": ["en": "Item Info", "zh-Hans": "项目信息"],
             "workspace.item.none": ["en": "Select a file or folder", "zh-Hans": "选择一个文件或文件夹"],
