@@ -64,6 +64,10 @@ struct AppSettings: Codable, Equatable {
     /// nil means system Terminal.app
     var defaultTerminalID: UUID?
     var terminals: [TerminalApp]
+    /// Editors / IDEs (VS Code, Cursor, Xcode, …) for opening paths.
+    var editors: [EditorApp]
+    /// Preferred editor for one-click open; nil = none (pick from list only).
+    var defaultEditorID: UUID?
     var showMenuBarIcon: Bool
     /// Click path items in menu bar → run this action immediately.
     var menuBarClickAction: MenuBarClickAction
@@ -87,6 +91,8 @@ struct AppSettings: Codable, Equatable {
         language: .system,
         defaultTerminalID: nil,
         terminals: [],
+        editors: [],
+        defaultEditorID: nil,
         showMenuBarIcon: true,
         menuBarClickAction: .terminal,
         launchAtLogin: false,
@@ -98,7 +104,7 @@ struct AppSettings: Codable, Equatable {
     )
 
     enum CodingKeys: String, CodingKey {
-        case theme, language, defaultTerminalID, terminals
+        case theme, language, defaultTerminalID, terminals, editors, defaultEditorID
         case showMenuBarIcon, menuBarClickAction, launchAtLogin, recentLimit, frequentLimit
         case herdrEnabled, herdrPath, herdrUseNamedSession
     }
@@ -108,6 +114,8 @@ struct AppSettings: Codable, Equatable {
         language: AppLanguage,
         defaultTerminalID: UUID?,
         terminals: [TerminalApp],
+        editors: [EditorApp],
+        defaultEditorID: UUID?,
         showMenuBarIcon: Bool,
         menuBarClickAction: MenuBarClickAction,
         launchAtLogin: Bool,
@@ -121,6 +129,8 @@ struct AppSettings: Codable, Equatable {
         self.language = language
         self.defaultTerminalID = defaultTerminalID
         self.terminals = terminals
+        self.editors = editors
+        self.defaultEditorID = defaultEditorID
         self.showMenuBarIcon = showMenuBarIcon
         self.menuBarClickAction = menuBarClickAction
         self.launchAtLogin = launchAtLogin
@@ -137,6 +147,8 @@ struct AppSettings: Codable, Equatable {
         language = try c.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
         defaultTerminalID = try c.decodeIfPresent(UUID.self, forKey: .defaultTerminalID)
         terminals = try c.decodeIfPresent([TerminalApp].self, forKey: .terminals) ?? []
+        editors = try c.decodeIfPresent([EditorApp].self, forKey: .editors) ?? []
+        defaultEditorID = try c.decodeIfPresent(UUID.self, forKey: .defaultEditorID)
         showMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? true
         menuBarClickAction = try c.decodeIfPresent(MenuBarClickAction.self, forKey: .menuBarClickAction) ?? .terminal
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false

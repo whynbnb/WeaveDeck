@@ -9,6 +9,7 @@ final class AppStore: ObservableObject {
     @Published var toastMessage: String?
     @Published var gitInfoCache: [UUID: GitInfo] = [:]
     @Published var isScanningTerminals: Bool = false
+    @Published var isScanningEditors: Bool = false
     /// When set, UI presents the add-entry sheet with path prefilled.
     @Published var pendingNewEntryDraft: EntryDraft?
 
@@ -150,6 +151,16 @@ final class AppStore: ObservableObject {
     var defaultTerminal: TerminalApp? {
         guard let id = data.settings.defaultTerminalID else { return nil }
         return data.settings.terminals.first { $0.id == id }
+    }
+
+    var defaultEditor: EditorApp? {
+        guard let id = data.settings.defaultEditorID else { return nil }
+        return data.settings.editors.first { $0.id == id }
+    }
+
+    /// Installed editors that still exist on disk (for menus).
+    var availableEditors: [EditorApp] {
+        data.settings.editors.filter(\.exists)
     }
 
     func setSearchText(_ text: String) {
@@ -535,6 +546,40 @@ final class AppStore: ObservableObject {
         markSelected(entryID: entry.id)
     }
 
+    /// Open entry in preferred/default editor, or a specific one.
+    func openInEditor(_ entry: PathEntry, editor: EditorApp? = nil) {
+        let resolved = editor ?? defaultEditor ?? availableEditors.first
+        guard let resolved else {
+            showToast(localization.text("settings.editors.empty"))
+            return
+        }
+        openPathInEditor(path: entry.path, editor: resolved, recordEntryID: entry.id)
+    }
+
+    func openPathInEditor(path: String, editor: EditorApp, recordEntryID: UUID? = nil) {
+        let expanded = (path as NSString).expandingTildeInPath
+        guard !expanded.isEmpty else {
+            showToast(localization.text("status.missing"))
+            return
+        }
+        let matchedID = recordEntryID ?? data.entries.first { $0.path == expanded }?.id
+        let name = URL(fileURLWithPath: expanded).lastPathComponent
+        let editorName = editor.name
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try EditorLauncher.open(path: expanded, with: editor)
+                }.value
+                if let matchedID {
+                    recordLaunch(entryID: matchedID)
+                }
+                showToast(localization.text("action.open.editor") + ": \(editorName) · \(name)")
+            } catch {
+                showToast(error.localizedDescription)
+            }
+        }
+    }
+
     func clearLaunchCount(for id: UUID) {
         mutate { data in
             guard let idx = data.entries.firstIndex(where: { $0.id == id }) else { return }
@@ -614,6 +659,68 @@ final class AppStore: ObservableObject {
             for i in data.settings.terminals.indices {
                 data.settings.terminals[i].isDefault = data.settings.terminals[i].id == id
             }
+        }
+    }
+
+    func scanEditors() {
+        guard !isScanningEditors else { return }
+        isScanningEditors = true
+        let custom = data.settings.editors.filter(\.isCustom)
+        let previousDefaultID = data.settings.defaultEditorID
+        let previousEditors = data.settings.editors
+
+        Task {
+            let result = await Task.detached(priority: .utility) {
+                let scanned = EditorScanner.scan()
+                return EditorScanner.merge(scanned: scanned, existingCustom: custom)
+            }.value
+
+            let merged = result
+
+            mutate { data in
+                if let defaultID = previousDefaultID {
+                    if merged.contains(where: { $0.id == defaultID }) {
+                        data.settings.defaultEditorID = defaultID
+                    } else if let old = previousEditors.first(where: { $0.id == defaultID }),
+                              let match = merged.first(where: {
+                                  $0.path == old.path || $0.bundleIdentifier == old.bundleIdentifier
+                              }) {
+                        data.settings.defaultEditorID = match.id
+                    }
+                } else if data.settings.defaultEditorID == nil,
+                          let first = merged.first {
+                    data.settings.defaultEditorID = first.id
+                }
+                data.settings.editors = merged
+            }
+            isScanningEditors = false
+            showToast(localization.text("action.scan.editors") + ": \(merged.count)")
+        }
+    }
+
+    func addEditor(_ editor: EditorApp) {
+        mutate { data in
+            var item = editor
+            item.isCustom = true
+            data.settings.editors.append(item)
+            if data.settings.defaultEditorID == nil {
+                data.settings.defaultEditorID = item.id
+            }
+        }
+    }
+
+    func removeEditor(_ id: UUID) {
+        mutate { data in
+            data.settings.editors.removeAll { $0.id == id }
+            if data.settings.defaultEditorID == id {
+                data.settings.defaultEditorID = data.settings.editors.first?.id
+            }
+        }
+    }
+
+    func setDefaultEditor(_ id: UUID?) {
+        mutate { data in
+            data.settings.defaultEditorID = id
         }
     }
 

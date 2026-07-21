@@ -12,9 +12,10 @@ struct SettingsView: View {
     @EnvironmentObject private var store: AppStore
     @State private var tab: SettingsTab = .appearance
     @State private var showAddTerminal = false
+    @State private var showAddEditor = false
 
     private let defaultWidth: CGFloat = 520
-    private let defaultHeight: CGFloat = 480
+    private let defaultHeight: CGFloat = 560
 
     var body: some View {
         TabView(selection: $tab) {
@@ -51,11 +52,15 @@ struct SettingsView: View {
                 width: defaultWidth,
                 height: defaultHeight,
                 minWidth: 420,
-                minHeight: 400
+                minHeight: 420
             )
         )
         .sheet(isPresented: $showAddTerminal) {
             AddTerminalView()
+                .environmentObject(store)
+        }
+        .sheet(isPresented: $showAddEditor) {
+            AddEditorView()
                 .environmentObject(store)
         }
     }
@@ -184,6 +189,61 @@ struct SettingsView: View {
                 }
             } header: {
                 Text(store.localization.text("settings.terminals"))
+            }
+
+            Section {
+                Text(store.localization.text("settings.editors.hint"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Picker(
+                    store.localization.text("settings.default.editor"),
+                    selection: defaultEditorBinding
+                ) {
+                    Text(store.localization.text("settings.default.editor.none"))
+                        .tag(Optional<UUID>.none)
+                    ForEach(store.data.settings.editors) { editor in
+                        Text(editor.name).tag(Optional(editor.id))
+                    }
+                }
+
+                HStack {
+                    Button {
+                        store.scanEditors()
+                    } label: {
+                        if store.isScanningEditors {
+                            ProgressView()
+                                .controlSize(.small)
+                            Text(store.localization.text("action.scan.editors") + "…")
+                        } else {
+                            Label(
+                                store.localization.text("action.scan.editors"),
+                                systemImage: "magnifyingglass"
+                            )
+                        }
+                    }
+                    .disabled(store.isScanningEditors)
+
+                    Button {
+                        showAddEditor = true
+                    } label: {
+                        Label(
+                            store.localization.text("action.add.editor"),
+                            systemImage: "plus"
+                        )
+                    }
+                }
+
+                if store.data.settings.editors.isEmpty {
+                    Text(store.localization.text("settings.editors.empty"))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(store.data.settings.editors) { editor in
+                        editorRow(editor)
+                    }
+                }
+            } header: {
+                Text(store.localization.text("settings.editors"))
             }
 
             Section {
@@ -317,6 +377,54 @@ struct SettingsView: View {
         }
     }
 
+    private func editorRow(_ editor: EditorApp) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(editor.name)
+                    if store.data.settings.defaultEditorID == editor.id {
+                        Text(store.localization.text("badge.default"))
+                            .font(.caption2)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Color.accentColor.opacity(0.15))
+                            .clipShape(Capsule())
+                    }
+                    if editor.isCustom {
+                        Text(store.localization.text("badge.custom"))
+                            .font(.caption2)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Color.purple.opacity(0.15))
+                            .clipShape(Capsule())
+                    }
+                    if !editor.exists {
+                        Text(store.localization.text("status.missing"))
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                    }
+                }
+                Text(editor.path)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            if store.data.settings.defaultEditorID != editor.id {
+                Button(store.localization.text("action.set.default")) {
+                    store.setDefaultEditor(editor.id)
+                }
+                .controlSize(.small)
+            }
+            Button(role: .destructive) {
+                store.removeEditor(editor.id)
+            } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(.borderless)
+        }
+    }
+
     // MARK: - Bindings
 
     private var themeBinding: Binding<AppTheme> {
@@ -378,6 +486,13 @@ struct SettingsView: View {
         )
     }
 
+    private var defaultEditorBinding: Binding<UUID?> {
+        Binding(
+            get: { store.data.settings.defaultEditorID },
+            set: { store.setDefaultEditor($0) }
+        )
+    }
+
     private var herdrEnabledBinding: Binding<Bool> {
         Binding(
             get: { store.data.settings.herdrEnabled },
@@ -428,6 +543,63 @@ struct AddTerminalView: View {
                 Button(store.localization.text("action.cancel")) { dismiss() }
                 Button(store.localization.text("action.save")) {
                     store.addTerminal(TerminalApp(name: name, path: path, isCustom: true))
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(name.isEmpty || path.isEmpty)
+            }
+        }
+        .padding(24)
+        .frame(width: 420)
+    }
+
+    private func chooseApp() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        if panel.runModal() == .OK, let url = panel.url {
+            path = url.path
+            if name.isEmpty {
+                name = url.deletingPathExtension().lastPathComponent
+            }
+        }
+    }
+}
+
+struct AddEditorView: View {
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var name = ""
+    @State private var path = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(store.localization.text("dialog.add.editor"))
+                .font(.title3.weight(.semibold))
+
+            TextField(store.localization.text("field.name"), text: $name)
+                .textFieldStyle(.roundedBorder)
+
+            HStack {
+                TextField(store.localization.text("field.path"), text: $path)
+                    .textFieldStyle(.roundedBorder)
+                Button(store.localization.text("action.choose.folder")) {
+                    chooseApp()
+                }
+            }
+
+            HStack {
+                Spacer()
+                Button(store.localization.text("action.cancel")) { dismiss() }
+                Button(store.localization.text("action.save")) {
+                    let bundleID = Bundle(path: path)?.bundleIdentifier
+                    store.addEditor(
+                        EditorApp(name: name, path: path, bundleIdentifier: bundleID, isCustom: true)
+                    )
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)

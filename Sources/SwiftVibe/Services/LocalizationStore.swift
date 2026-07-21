@@ -31,6 +31,8 @@ final class LocalizationStore: ObservableObject {
             "action.open.terminal": ["en": "Open in Terminal", "zh-Hans": "在终端打开"],
             "action.open.herdr": ["en": "Open in herdr", "zh-Hans": "在 herdr 中打开"],
             "action.open.finder": ["en": "Reveal in Finder", "zh-Hans": "在 Finder 中显示"],
+            "action.open.editor": ["en": "Open in Editor", "zh-Hans": "在编辑器打开"],
+            "action.open.editor.named": ["en": "Open in", "zh-Hans": "用"],
             "settings.herdr": ["en": "herdr", "zh-Hans": "herdr"],
             "settings.herdr.enable": ["en": "Enable herdr", "zh-Hans": "启用 herdr"],
             "settings.herdr.path": ["en": "herdr Path", "zh-Hans": "herdr 路径"],
@@ -90,6 +92,8 @@ final class LocalizationStore: ObservableObject {
             ],
             "action.scan.terminals": ["en": "Scan Terminals", "zh-Hans": "扫描终端"],
             "action.add.terminal": ["en": "Add Terminal Manually", "zh-Hans": "手动添加终端"],
+            "action.scan.editors": ["en": "Scan Editors", "zh-Hans": "扫描编辑器"],
+            "action.add.editor": ["en": "Add Editor Manually", "zh-Hans": "手动添加编辑器"],
             "action.set.default": ["en": "Set Default", "zh-Hans": "设为默认"],
             "action.save": ["en": "Save", "zh-Hans": "保存"],
             "action.cancel": ["en": "Cancel", "zh-Hans": "取消"],
@@ -121,6 +125,18 @@ final class LocalizationStore: ObservableObject {
             "settings.appearance": ["en": "Appearance", "zh-Hans": "外观"],
             "settings.tab.launchers": ["en": "Launch", "zh-Hans": "启动"],
             "settings.terminals": ["en": "Terminals", "zh-Hans": "终端"],
+            "settings.editors": ["en": "Editors", "zh-Hans": "编辑器"],
+            "settings.editors.hint": [
+                "en": "Scan for VS Code, Cursor, Zed, Xcode, and more — or add an app manually.",
+                "zh-Hans": "扫描 VS Code、Cursor、Zed、Xcode 等，或手动添加应用。"
+            ],
+            "settings.editors.empty": [
+                "en": "No editors yet — scan or add one.",
+                "zh-Hans": "还没有编辑器 — 请扫描或手动添加。"
+            ],
+            "settings.default.editor": ["en": "Default Editor", "zh-Hans": "默认编辑器"],
+            "settings.default.editor.none": ["en": "None", "zh-Hans": "无"],
+            "dialog.add.editor": ["en": "Add Editor", "zh-Hans": "添加编辑器"],
             "settings.theme": ["en": "Theme", "zh-Hans": "主题"],
             "settings.theme.system": ["en": "System", "zh-Hans": "跟随系统"],
             "settings.theme.light": ["en": "Light", "zh-Hans": "浅色"],

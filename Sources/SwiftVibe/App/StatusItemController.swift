@@ -131,7 +131,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(item)
     }
 
-    /// Submenu: Terminal / herdr / Finder.
+    /// Submenu: Terminal / herdr / Editors / Finder.
     /// Preferred action is listed first and marked with a star icon.
     private func makeSubmenu(for entry: PathEntry) -> NSMenu {
         let sub = NSMenu()
@@ -169,6 +169,42 @@ final class StatusItemController: NSObject, NSMenuDelegate {
                     emphasized: kind == preferred
                 )
             )
+        }
+
+        // Editors: single item or nested submenu (not part of click-default enum).
+        let editors = store?.availableEditors ?? []
+        if editors.count == 1, let only = editors.first {
+            let title = "\(L?.text("action.open.editor.named") ?? "Open in") \(only.name)"
+            let item = NSMenuItem(title: title, action: #selector(openEditorAction(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = ["entry": id, "editor": only.id.uuidString]
+            item.isEnabled = enabled
+            // Insert before Finder (last action).
+            let finderIndex = sub.items.lastIndex { $0.action == #selector(openFinderAction(_:)) } ?? sub.items.count
+            sub.insertItem(item, at: finderIndex)
+        } else if editors.count > 1 {
+            let root = NSMenuItem(
+                title: L?.text("action.open.editor") ?? "Open in Editor",
+                action: nil,
+                keyEquivalent: ""
+            )
+            root.isEnabled = enabled
+            let editorMenu = NSMenu()
+            editorMenu.autoenablesItems = false
+            for editor in editors {
+                let item = NSMenuItem(
+                    title: editor.name,
+                    action: #selector(openEditorAction(_:)),
+                    keyEquivalent: ""
+                )
+                item.target = self
+                item.representedObject = ["entry": id, "editor": editor.id.uuidString]
+                item.isEnabled = enabled
+                editorMenu.addItem(item)
+            }
+            root.submenu = editorMenu
+            let finderIndex = sub.items.lastIndex { $0.action == #selector(openFinderAction(_:)) } ?? sub.items.count
+            sub.insertItem(root, at: finderIndex)
         }
 
         return sub
@@ -237,6 +273,18 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     @objc private func openFinderAction(_ sender: NSMenuItem) {
         guard let entry = entry(from: sender) else { return }
         store?.openInFinder(entry)
+    }
+
+    @objc private func openEditorAction(_ sender: NSMenuItem) {
+        guard
+            let store,
+            let info = sender.representedObject as? [String: String],
+            let entryID = info["entry"].flatMap(UUID.init(uuidString:)),
+            let editorID = info["editor"].flatMap(UUID.init(uuidString:)),
+            let entry = store.data.entries.first(where: { $0.id == entryID }),
+            let editor = store.data.settings.editors.first(where: { $0.id == editorID })
+        else { return }
+        store.openInEditor(entry, editor: editor)
     }
 
     @objc private func quitAction() {

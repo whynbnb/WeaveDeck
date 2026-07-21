@@ -103,6 +103,10 @@ struct WorkspaceBrowserView: View {
                             Button(store.localization.text("action.open.terminal")) {
                                 store.openPathInTerminal(node.path)
                             }
+                            editorContextButtons(path: node.path)
+                            Divider()
+                        } else {
+                            editorContextButtons(path: node.path)
                             Divider()
                         }
                         Button(store.localization.text("action.open.finder")) {
@@ -167,6 +171,24 @@ struct WorkspaceBrowserView: View {
 
     private func reveal(_ node: FileSystemNode) {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: node.path)])
+    }
+
+    @ViewBuilder
+    private func editorContextButtons(path: String) -> some View {
+        let editors = store.availableEditors
+        if editors.count == 1, let only = editors.first {
+            Button("\(store.localization.text("action.open.editor.named")) \(only.name)") {
+                store.openPathInEditor(path: path, editor: only)
+            }
+        } else if editors.count > 1 {
+            Menu(store.localization.text("action.open.editor")) {
+                ForEach(editors) { app in
+                    Button(app.name) {
+                        store.openPathInEditor(path: path, editor: app)
+                    }
+                }
+            }
+        }
     }
 }
 

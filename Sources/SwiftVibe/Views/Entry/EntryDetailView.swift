@@ -135,6 +135,25 @@ private struct EntryDetailContent: View {
                     .help(store.localization.text("action.open.herdr"))
                     .disabled(entry.path.isEmpty)
                 }
+
+                if !store.availableEditors.isEmpty {
+                    Button {
+                        store.openInEditor(entry)
+                    } label: {
+                        Image(systemName: "chevron.left.forwardslash.chevron.right")
+                            .frame(width: 28, height: 28)
+                    }
+                    .buttonStyle(.borderless)
+                    .help(store.localization.text("action.open.editor"))
+                    .disabled(entry.path.isEmpty)
+                    .contextMenu {
+                        ForEach(store.availableEditors) { app in
+                            Button(app.name) {
+                                store.openInEditor(entry, editor: app)
+                            }
+                        }
+                    }
+                }
             }
         }
         .padding(.horizontal, 16)

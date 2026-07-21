@@ -4,6 +4,24 @@ struct EntryListView: View {
     @EnvironmentObject private var store: AppStore
     @Binding var editor: EntryEditorPresentation?
 
+    @ViewBuilder
+    private func editorMenuButtons(for entry: PathEntry) -> some View {
+        let editors = store.availableEditors
+        if editors.count == 1, let only = editors.first {
+            Button("\(store.localization.text("action.open.editor.named")) \(only.name)") {
+                store.openInEditor(entry, editor: only)
+            }
+        } else if editors.count > 1 {
+            Menu(store.localization.text("action.open.editor")) {
+                ForEach(editors) { app in
+                    Button(app.name) {
+                        store.openInEditor(entry, editor: app)
+                    }
+                }
+            }
+        }
+    }
+
     var body: some View {
         Group {
             if store.filteredEntries.isEmpty {
@@ -32,6 +50,7 @@ struct EntryListView: View {
                                         store.openInHerdr(entry)
                                     }
                                 }
+                                editorMenuButtons(for: entry)
                                 Button(store.localization.text("action.open.finder")) {
                                     store.openInFinder(entry)
                                 }
@@ -122,6 +141,15 @@ private struct EntryRow: View {
                             .contentShape(Rectangle())
                             .onTapGesture { store.openInHerdr(entry) }
                             .help(store.localization.text("action.open.herdr"))
+                    }
+
+                    if !store.availableEditors.isEmpty {
+                        Image(systemName: "chevron.left.forwardslash.chevron.right")
+                            .foregroundStyle(isSelected ? Color.white : Color.secondary)
+                            .frame(width: 26, height: 28)
+                            .contentShape(Rectangle())
+                            .onTapGesture { store.openInEditor(entry) }
+                            .help(store.localization.text("action.open.editor"))
                     }
                 }
             }
