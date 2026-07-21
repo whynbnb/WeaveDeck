@@ -105,29 +105,56 @@ enum HerdrLauncher {
         try TerminalLauncher.runCommand(command, with: terminal)
     }
 
-    /// Minimal focus: find host terminal of a live `herdr` process, then `open -b` / activate.
+    /// Bundle ID of the terminal that hosts a live herdr client (process-tree walk).
+    static func hostTerminalBundleID() -> String? {
+        findHostTerminalBundleID()
+    }
+
+    /// Bring host terminal forward. Safe off-main for discovery; activation hops to main.
     @discardableResult
     static func focusExistingClient() -> Bool {
         guard let bundleID = findHostTerminalBundleID() else {
             focusLog("no host")
             return false
         }
-        focusLog("open \(bundleID)")
-        // 1) open -b (works from any thread, no wait)
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        p.arguments = ["-b", bundleID]
-        p.standardOutput = FileHandle.nullDevice
-        p.standardError = FileHandle.nullDevice
-        try? p.run()
+        return activateTerminal(bundleID: bundleID)
+    }
 
-        // 2) AppKit activate on main (async, never blocks)
-        DispatchQueue.main.async {
+    /// Activate a terminal app by bundle id via open + NSRunningApplication.
+    @discardableResult
+    static func activateTerminal(bundleID: String) -> Bool {
+        focusLog("activateTerminal \(bundleID)")
+
+        // 1) /usr/bin/open -b — most reliable from menu-bar apps.
+        let open = Process()
+        open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        open.arguments = ["-b", bundleID]
+        open.standardOutput = FileHandle.nullDevice
+        open.standardError = FileHandle.nullDevice
+        try? open.run()
+
+        // 2) AppKit on main (after menu tracking ends).
+        let work = {
             let apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
-            if let app = apps.first(where: { !$0.isTerminated }) {
-                app.unhide()
+            guard let app = apps.first(where: { !$0.isTerminated }) else { return }
+            app.unhide()
+            if #available(macOS 14.0, *) {
+                NSApp.yieldActivation(to: app)
+                _ = app.activate(from: NSRunningApplication.current, options: [.activateAllWindows])
+            } else {
                 _ = app.activate(options: [.activateAllWindows])
             }
+            if let url = app.bundleURL {
+                let config = NSWorkspace.OpenConfiguration()
+                config.activates = true
+                NSWorkspace.shared.openApplication(at: url, configuration: config, completionHandler: nil)
+            }
+        }
+        if Thread.isMainThread {
+            // Defer past current event / menu teardown.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
         }
         return true
     }
@@ -136,11 +163,12 @@ enum HerdrLauncher {
     private static func findHostTerminalBundleID() -> String? {
         let snapshot = processSnapshot()
         let clients = snapshot.values.filter { isHerdrClientCommand($0.args) }
-        focusLog("clients=\(clients.map(\.pid))")
+        focusLog("clients=\(clients.map { "\($0.pid):\($0.args)" })")
 
         let terminalBases: [String: String] = [
             "kitty": "net.kovidgoyal.kitty",
             "iterm2": "com.googlecode.iterm2",
+            "iterm": "com.googlecode.iterm2",
             "terminal": "com.apple.Terminal",
             "ghostty": "com.mitchellh.ghostty",
             "wezterm": "com.github.wez.wezterm",
@@ -158,11 +186,21 @@ enum HerdrLauncher {
                 let argv0 = proc.args.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
                     .first
                     .map(String.init) ?? proc.args
-                let base = (argv0 as NSString).lastPathComponent.lowercased()
+                // Strip leading "-" from login shells (-fish, -zsh).
+                var base = (argv0 as NSString).lastPathComponent.lowercased()
+                if base.hasPrefix("-") {
+                    base = String(base.dropFirst())
+                }
                 if let bundleID = terminalBases[base] {
                     focusLog("host pid=\(current) \(base) → \(bundleID)")
                     return bundleID
                 }
+                // Also match full path containing Terminal.app / kitty.app
+                let lower = argv0.lowercased()
+                if lower.contains("kitty.app") { return "net.kovidgoyal.kitty" }
+                if lower.contains("iterm.app") || lower.contains("iterm2") { return "com.googlecode.iterm2" }
+                if lower.contains("terminal.app") { return "com.apple.Terminal" }
+                if lower.contains("ghostty.app") { return "com.mitchellh.ghostty" }
                 pid = proc.ppid
             }
         }

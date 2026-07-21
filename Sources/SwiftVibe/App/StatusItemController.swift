@@ -22,8 +22,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         }
         didInstall = true
 
-        // Fixed square length keeps the menu-bar icon centered (variableLength + empty title skews it).
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        // Fixed width (not variableLength) keeps the icon centered in the menu bar.
+        let item = NSStatusBar.system.statusItem(withLength: 22)
         statusItem = item
         applyIconAppearance()
 
@@ -36,25 +36,60 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     func setVisible(_ visible: Bool) {
         statusItem?.isVisible = visible
+        // Re-assert layout after visibility toggles.
+        if visible {
+            statusItem?.length = 22
+            applyIconAppearance()
+        }
     }
 
     private func applyIconAppearance() {
         guard let button = statusItem?.button else { return }
+        statusItem?.length = 22
         let image = NSImage(
             systemSymbolName: "sparkles.rectangle.stack.fill",
             accessibilityDescription: "SwiftVibe"
         )
         image?.isTemplate = true
-        image?.size = NSSize(width: 18, height: 18)
+        image?.size = NSSize(width: 16, height: 16)
+        // Never leave a title — it expands the item and looks skewed.
         button.title = ""
         button.image = image
         button.imagePosition = .imageOnly
-        button.imageHugsTitle = false
-        button.toolTip = "SwiftVibe"
+        button.imageScaling = .scaleProportionallyDown
+        button.imageHugsTitle = true
         button.appearsDisabled = false
+        button.setButtonType(.momentaryLight)
+        updateHerdrTooltip()
+    }
+
+    /// Tooltip only — never write into button.title (that skews the menu bar icon).
+    func updateHerdrTooltip() {
+        guard let button = statusItem?.button else { return }
+        // Keep icon layout stable every time tooltip updates.
+        if button.title != "" {
+            button.title = ""
+            button.imagePosition = .imageOnly
+        }
+        guard let store, store.isHerdrActive else {
+            button.toolTip = "SwiftVibe"
+            return
+        }
+        let cache = store.herdrSessionCache
+        if cache.anyRunning {
+            let names = cache.runningSessions.map(\.name)
+            if names.isEmpty {
+                button.toolTip = "SwiftVibe - herdr running"
+            } else {
+                button.toolTip = "SwiftVibe - herdr: \(names.joined(separator: ", "))"
+            }
+        } else {
+            button.toolTip = "SwiftVibe - herdr idle"
+        }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        // Cache only — never kick CLI here (causes beachball on menu open).
         rebuild(menu)
     }
 
@@ -93,14 +128,125 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         add(menu, L.text("action.quit"), #selector(quitAction), key: "q")
     }
 
-    /// Top-level herdr controls. No CLI calls here (menu open must stay instant).
+    /// Top-level herdr controls. Reads cache only — no CLI (menu open stays instant).
     private func addHerdrControlSection(_ menu: NSMenu) {
         guard let store else { return }
         let L = store.localization
+        let cache = store.herdrSessionCache
+        let running = cache.runningSessions
+        let anyRunning = cache.anyRunning
+
         addHeader(menu, L.text("menu.herdr"))
-        add(menu, L.text("herdr.session.start"), #selector(startHerdrSessionAction))
-        add(menu, L.text("herdr.session.focus"), #selector(focusHerdrDefaultAction))
-        add(menu, L.text("herdr.session.stop"), #selector(stopHerdrDefaultAction))
+
+        if anyRunning {
+            if running.isEmpty {
+                addDisabled(menu, "[\(L.text("herdr.session.running"))]")
+            } else if running.count == 1, let only = running.first {
+                let label = only.isDefault
+                    ? "[\(L.text("herdr.session.running"))] \(L.text("herdr.session.default"))"
+                    : "[\(L.text("herdr.session.running"))] \(only.name)"
+                addDisabled(menu, label)
+            } else {
+                addDisabled(
+                    menu,
+                    "[\(L.text("herdr.session.running.count").replacingOccurrences(of: "{n}", with: "\(running.count)"))]"
+                )
+            }
+        } else {
+            addDisabled(menu, "[\(L.text("herdr.session.idle"))]")
+        }
+
+        if anyRunning {
+            if running.count <= 1 {
+                let focus = NSMenuItem(
+                    title: L.text("herdr.session.focus"),
+                    action: #selector(focusHerdrSessionAction(_:)),
+                    keyEquivalent: ""
+                )
+                focus.target = self
+                focus.representedObject = running.first?.name
+                focus.isEnabled = true
+                menu.addItem(focus)
+
+                let stop = NSMenuItem(
+                    title: L.text("herdr.session.stop"),
+                    action: #selector(stopHerdrSessionAction(_:)),
+                    keyEquivalent: ""
+                )
+                stop.target = self
+                stop.representedObject = running.first?.name
+                stop.isEnabled = true
+                menu.addItem(stop)
+            } else {
+                let focusRoot = NSMenuItem(
+                    title: L.text("herdr.session.focus"),
+                    action: nil,
+                    keyEquivalent: ""
+                )
+                focusRoot.isEnabled = true
+                let focusSub = NSMenu()
+                focusSub.autoenablesItems = false
+                for session in running {
+                    let title = session.isDefault
+                        ? "\(session.name) (\(L.text("herdr.session.default")))"
+                        : session.name
+                    let item = NSMenuItem(
+                        title: title,
+                        action: #selector(focusHerdrSessionAction(_:)),
+                        keyEquivalent: ""
+                    )
+                    item.target = self
+                    item.representedObject = session.name
+                    item.isEnabled = true
+                    focusSub.addItem(item)
+                }
+                focusRoot.submenu = focusSub
+                menu.addItem(focusRoot)
+
+                let stopRoot = NSMenuItem(
+                    title: L.text("herdr.session.stop"),
+                    action: nil,
+                    keyEquivalent: ""
+                )
+                stopRoot.isEnabled = true
+                let stopSub = NSMenu()
+                stopSub.autoenablesItems = false
+                for session in running {
+                    let title = session.isDefault
+                        ? "\(session.name) (\(L.text("herdr.session.default")))"
+                        : session.name
+                    let item = NSMenuItem(
+                        title: title,
+                        action: #selector(stopHerdrSessionAction(_:)),
+                        keyEquivalent: ""
+                    )
+                    item.target = self
+                    item.representedObject = session.name
+                    item.isEnabled = true
+                    stopSub.addItem(item)
+                }
+                stopRoot.submenu = stopSub
+                menu.addItem(stopRoot)
+            }
+        } else {
+            add(menu, L.text("herdr.session.start"), #selector(startHerdrSessionAction))
+            let focus = NSMenuItem(
+                title: L.text("herdr.session.focus"),
+                action: #selector(focusHerdrDefaultAction),
+                keyEquivalent: ""
+            )
+            focus.target = self
+            focus.isEnabled = false
+            menu.addItem(focus)
+            let stop = NSMenuItem(
+                title: L.text("herdr.session.stop"),
+                action: #selector(stopHerdrDefaultAction),
+                keyEquivalent: ""
+            )
+            stop.target = self
+            stop.isEnabled = false
+            menu.addItem(stop)
+        }
     }
 
     private func addHeader(_ menu: NSMenu, _ title: String) {
@@ -253,11 +399,23 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func focusHerdrDefaultAction() {
+        // Capture name before menu tears down; focus itself delays for activation.
         store?.focusHerdrSession(name: nil)
     }
 
     @objc private func stopHerdrDefaultAction() {
         store?.stopHerdrSession(name: nil)
+    }
+
+    @objc private func focusHerdrSessionAction(_ sender: NSMenuItem) {
+        // Copy string — representedObject may not survive menu dismissal.
+        let name = (sender.representedObject as? String).map { String($0) }
+        store?.focusHerdrSession(name: name)
+    }
+
+    @objc private func stopHerdrSessionAction(_ sender: NSMenuItem) {
+        let name = sender.representedObject as? String
+        store?.stopHerdrSession(name: name)
     }
 
     @objc private func openTerminalAction(_ sender: NSMenuItem) {

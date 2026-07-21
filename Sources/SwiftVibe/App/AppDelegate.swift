@@ -15,10 +15,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Install status item once, at launch — not when a window appears.
         StatusItemController.shared.install(store: store)
         StatusItemController.shared.setVisible(store.data.settings.showMenuBarIcon)
+        // Warm herdr status cache (async; menu never blocks on CLI).
+        if store.isHerdrActive {
+            store.startHerdrPolling()
+            store.refreshHerdrSessions(force: true)
+        }
 
         DispatchQueue.main.async {
             NSApp.activate(ignoringOtherApps: true)
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        store.stopHerdrPolling()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

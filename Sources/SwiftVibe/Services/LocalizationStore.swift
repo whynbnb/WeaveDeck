@@ -74,6 +74,14 @@ final class LocalizationStore: ObservableObject {
                 "en": "No session running",
                 "zh-Hans": "当前无会话"
             ],
+            "herdr.session.running": [
+                "en": "Running",
+                "zh-Hans": "运行中"
+            ],
+            "herdr.session.running.count": [
+                "en": "{n} sessions running",
+                "zh-Hans": "{n} 个会话运行中"
+            ],
             "herdr.session.default": [
                 "en": "default",
                 "zh-Hans": "默认"
