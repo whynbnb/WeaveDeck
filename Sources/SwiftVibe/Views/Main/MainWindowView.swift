@@ -6,40 +6,14 @@ struct MainWindowView: View {
     @State private var isDropTargeted = false
     @State private var editor: EntryEditorPresentation?
 
-    var body: some View {
-        NavigationSplitView {
-            sidebar
-                .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 240)
-                // Plain system title text — not a ToolbarItem (avoids liquid-glass capsule)
-                .navigationTitle(store.localization.text("app.name"))
-        } content: {
-            EntryListView(editor: $editor)
-                .navigationSplitViewColumnWidth(min: 300, ideal: 320, max: 360)
-                .navigationTitle(store.localization.text("app.name"))
-                .navigationBarBackButtonHidden(true)
-        } detail: {
-            EntryDetailView()
-                .navigationSplitViewColumnWidth(min: 420, ideal: 560, max: 1200)
-                .navigationTitle(store.localization.text("app.name"))
-        }
-        .navigationSplitViewStyle(.balanced)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    editor = .add(draft: nil)
-                } label: {
-                    Label(store.localization.text("action.add"), systemImage: "plus")
-                }
+var body: some View {
+        Group {
+            if store.mainContentMode == .library {
+                librarySplit
+            } else {
+                gitSplit
             }
         }
-        .searchable(
-            text: Binding(
-                get: { store.searchText },
-                set: { store.setSearchText($0) }
-            ),
-            placement: .toolbar,
-            prompt: Text(store.localization.text("search.placeholder"))
-        )
         .overlay {
             if isDropTargeted {
                 ZStack {
@@ -80,53 +54,124 @@ struct MainWindowView: View {
         .preferredColorScheme(store.data.settings.theme.colorScheme)
     }
 
+    /// Library: classic 3-column split.
+    private var librarySplit: some View {
+        NavigationSplitView {
+            sidebar
+                .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 240)
+                .navigationTitle(store.localization.text("app.name"))
+        } content: {
+            EntryListView(editor: $editor)
+                .navigationSplitViewColumnWidth(min: 300, ideal: 320, max: 360)
+                .navigationTitle(store.localization.text("app.name"))
+                .navigationBarBackButtonHidden(true)
+        } detail: {
+            EntryDetailView()
+                .navigationSplitViewColumnWidth(min: 420, ideal: 560, max: 1200)
+                .navigationTitle(store.localization.text("app.name"))
+        }
+        .navigationSplitViewStyle(.balanced)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    editor = .add(draft: nil)
+                } label: {
+                    Label(store.localization.text("action.add"), systemImage: "plus")
+                }
+            }
+        }
+        .searchable(
+            text: Binding(
+                get: { store.searchText },
+                set: { store.setSearchText($0) }
+            ),
+            placement: .toolbar,
+            prompt: Text(store.localization.text("search.placeholder"))
+        )
+    }
+
+    /// Git: sidebar + single full-width board (no empty detail column).
+    private var gitSplit: some View {
+        NavigationSplitView {
+            sidebar
+                .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 240)
+                .navigationTitle(store.localization.text("app.name"))
+        } detail: {
+            GitManagementView()
+                .navigationTitle(store.localization.text("git.page.title"))
+                .navigationBarBackButtonHidden(true)
+        }
+        .navigationSplitViewStyle(.balanced)
+    }
+
     private var sidebar: some View {
         List {
-            Section(store.localization.text("nav.type")) {
+            Section(store.localization.text("nav.views")) {
                 FilterRow(
-                    title: store.localization.text("filter.all.types"),
-                    systemImage: "square.stack",
+                    title: store.localization.text("nav.library"),
+                    systemImage: "books.vertical",
                     count: store.data.entries.count,
-                    isSelected: store.data.selectedKind == nil
+                    isSelected: store.mainContentMode == .library
                 ) {
-                    store.setSelectedKind(nil)
+                    store.setMainContentMode(.library)
                 }
-
-                ForEach(PathKind.allCases) { kind in
-                    FilterRow(
-                        title: store.localization.text(kind.displayKey),
-                        systemImage: kind.systemImage,
-                        count: store.count(forKind: kind),
-                        isSelected: store.data.selectedKind == kind
-                    ) {
-                        store.setSelectedKind(kind)
-                    }
+                FilterRow(
+                    title: store.localization.text("nav.git"),
+                    systemImage: "arrow.triangle.branch",
+                    count: store.data.entries.filter(\.isGitRepository).count,
+                    isSelected: store.mainContentMode == .git
+                ) {
+                    store.setMainContentMode(.git)
                 }
             }
 
-            Section(store.localization.text("nav.tags")) {
-                FilterRow(
-                    title: store.localization.text("filter.all.tags"),
-                    systemImage: "line.3.horizontal.decrease.circle",
-                    count: store.data.entries.count,
-                    isSelected: store.data.selectedTag == nil
-                ) {
-                    store.setSelectedTag(nil)
+            if store.mainContentMode == .library {
+                Section(store.localization.text("nav.type")) {
+                    FilterRow(
+                        title: store.localization.text("filter.all.types"),
+                        systemImage: "square.stack",
+                        count: store.data.entries.count,
+                        isSelected: store.data.selectedKind == nil
+                    ) {
+                        store.setSelectedKind(nil)
+                    }
+
+                    ForEach(PathKind.allCases) { kind in
+                        FilterRow(
+                            title: store.localization.text(kind.displayKey),
+                            systemImage: kind.systemImage,
+                            count: store.count(forKind: kind),
+                            isSelected: store.data.selectedKind == kind
+                        ) {
+                            store.setSelectedKind(kind)
+                        }
+                    }
                 }
 
-                if store.tagCounts.isEmpty {
-                    Text(store.localization.text("tags.empty"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(store.tagCounts, id: \.tag) { item in
-                        FilterRow(
-                            title: item.tag,
-                            systemImage: "tag",
-                            count: item.count,
-                            isSelected: store.data.selectedTag?.caseInsensitiveCompare(item.tag) == .orderedSame
-                        ) {
-                            store.setSelectedTag(item.tag)
+                Section(store.localization.text("nav.tags")) {
+                    FilterRow(
+                        title: store.localization.text("filter.all.tags"),
+                        systemImage: "line.3.horizontal.decrease.circle",
+                        count: store.data.entries.count,
+                        isSelected: store.data.selectedTag == nil
+                    ) {
+                        store.setSelectedTag(nil)
+                    }
+
+                    if store.tagCounts.isEmpty {
+                        Text(store.localization.text("tags.empty"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(store.tagCounts, id: \.tag) { item in
+                            FilterRow(
+                                title: item.tag,
+                                systemImage: "tag",
+                                count: item.count,
+                                isSelected: store.data.selectedTag?.caseInsensitiveCompare(item.tag) == .orderedSame
+                            ) {
+                                store.setSelectedTag(item.tag)
+                            }
                         }
                     }
                 }
@@ -210,3 +255,5 @@ private struct FilterRow: View {
         .listRowBackground(isSelected ? Color.accentColor.opacity(0.15) : Color.clear)
     }
 }
+
+

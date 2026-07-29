@@ -58,13 +58,9 @@ targets:
         # Keep Dock + menu bar icon (not agent-only).
         LSUIElement: false
         NSAppleEventsUsageDescription: SwiftVibe needs Apple Events to open projects in Terminal and iTerm.
-        # Allow http://localhost and LAN for local Gitea/Forgejo.
+        NSLocalNetworkUsageDescription: SwiftVibe connects to Gitea/Forgejo on your local network to manage repositories.
+        # Developer tool: allow HTTP to self-hosted Git (localhost / LAN / remote).
         NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
           NSAllowsLocalNetworking: true
-          NSExceptionDomains:
-            localhost:
-              NSExceptionAllowsInsecureHTTPLoads: true
-              NSIncludesSubdomains: true
-            127.0.0.1:
-              NSExceptionAllowsInsecureHTTPLoads: true
 

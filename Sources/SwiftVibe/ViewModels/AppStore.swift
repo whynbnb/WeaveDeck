@@ -10,6 +10,9 @@ final class AppStore: ObservableObject {
     @Published var gitInfoCache: [UUID: GitInfo] = [:]
     @Published var isScanningTerminals: Bool = false
     @Published var isScanningEditors: Bool = false
+    @Published var isRefreshingAllGit = false
+    /// Main window: library (filters + list) or flat Git management.
+    @Published var mainContentMode: MainContentMode = .library
     /// Cached herdr session status for menu bar (never queried during menu rebuild).
     @Published private(set) var herdrSessionCache = HerdrSessionCache()
     /// When set, UI presents the add-entry sheet with path prefilled.
@@ -21,9 +24,32 @@ final class AppStore: ObservableObject {
     private var herdrPollTask: Task<Void, Never>?
     private var herdrRefreshQueued = false
 
+    enum MainContentMode: String, Equatable {
+        case library
+        case git
+    }
+
+    /// Local git snapshot + optional Gitea/Forgejo API status (in-memory only).
     struct GitInfo: Equatable {
+        var isRepository: Bool = false
         var branch: String?
         var status: String?
+        var remote: String?
+        var lastCommit: String?
+        var dirtyCount: Int?
+        var provider: GitRemoteProvider = .none
+        var remoteOwner: String?
+        var remoteRepo: String?
+        var matchedHostID: UUID?
+        var apiFullName: String?
+        var apiPrivate: Bool?
+        var apiEmpty: Bool?
+        var apiDefaultBranch: String?
+        var apiHTMLURL: String?
+        var apiError: String?
+        var lastLocalSync: Date?
+        var lastAPISync: Date?
+        var isSyncing: Bool = false
     }
 
     struct EntryDraft: Equatable, Identifiable {
@@ -824,7 +850,7 @@ final class AppStore: ObservableObject {
 
     // MARK: - Git hosts (Gitea / Forgejo)
 
-    func addGitHost(_ host: GitHost, token: String) {
+    func addGitHost(_ host: GitHost, token: String) -> Bool {
         mutate { data in
             var item = host
             item.baseURL = GitHost.normalizeBaseURL(item.baseURL)
@@ -840,12 +866,21 @@ final class AppStore: ObservableObject {
                 }
             }
         }
-        if !token.isEmpty {
-            _ = KeychainStore.saveToken(token, hostID: host.id)
+        guard !token.isEmpty else {
+            showToast(localization.text("githost.error.token"))
+            return false
         }
+        let ok = KeychainStore.saveToken(token, hostID: host.id)
+        if ok {
+            showToast(localization.text("githost.token.saved"))
+        } else {
+            showToast(localization.text("githost.token.save.failed"))
+        }
+        objectWillChange.send()
+        return ok
     }
 
-    func updateGitHost(_ host: GitHost, token: String?) {
+    func updateGitHost(_ host: GitHost, token: String?) -> Bool {
         mutate { data in
             guard let idx = data.settings.gitHosts.firstIndex(where: { $0.id == host.id }) else { return }
             var item = host
@@ -858,13 +893,25 @@ final class AppStore: ObservableObject {
                 }
             }
         }
+        var ok = true
         if let token {
             if token.isEmpty {
                 KeychainStore.deleteToken(hostID: host.id)
             } else {
-                _ = KeychainStore.saveToken(token, hostID: host.id)
+                ok = KeychainStore.saveToken(token, hostID: host.id)
+                if ok {
+                    showToast(localization.text("githost.token.saved"))
+                } else {
+                    showToast(localization.text("githost.token.save.failed"))
+                }
             }
         }
+        objectWillChange.send()
+        return ok
+    }
+
+    func hasToken(for hostID: UUID) -> Bool {
+        KeychainStore.hasToken(hostID: hostID)
     }
 
     func removeGitHost(_ id: UUID) {
@@ -904,14 +951,15 @@ final class AppStore: ObservableObject {
         }
     }
 
-    /// Create remote repo on host and optionally wire local `origin`.
+    /// Create remote repo on host and optionally wire a local git remote (name customizable).
     func createRemoteRepository(
         for entry: PathEntry,
         host: GitHost,
         repoName: String,
         owner: String?,
         isPrivate: Bool,
-        setOrigin: Bool
+        setRemote: Bool,
+        remoteName: String
     ) {
         guard let token = KeychainStore.loadToken(hostID: host.id), !token.isEmpty else {
             showToast(localization.text("githost.error.token"))
@@ -919,6 +967,7 @@ final class AppStore: ObservableObject {
         }
         let path = entry.path
         let L = localization
+        let remoteLabel = GitService.sanitizeRemoteName(remoteName)
         Task {
             do {
                 let created = try await GiteaClient.createRepository(
@@ -931,16 +980,20 @@ final class AppStore: ObservableObject {
                     autoInit: false
                 )
                 var remoteSet = false
-                if setOrigin, !path.isEmpty, !created.cloneURL.isEmpty {
+                if setRemote, !path.isEmpty, !created.cloneURL.isEmpty, !remoteLabel.isEmpty {
                     remoteSet = await Task.detached(priority: .utility) {
                         _ = GitService.ensureRepository(at: path)
-                        return GitService.setOriginRemote(at: path, url: created.cloneURL)
+                        return GitService.setRemote(
+                            at: path,
+                            name: remoteLabel,
+                            url: created.cloneURL
+                        )
                     }.value
                     refreshGitInfo(for: entry)
                 }
                 var msg = L.text("githost.created") + ": \(created.fullName)"
-                if setOrigin {
-                    msg += remoteSet ? " · origin" : " · origin?"
+                if setRemote {
+                    msg += remoteSet ? " · \(remoteLabel)" : " · \(remoteLabel)?"
                 }
                 showToast(msg)
             } catch {
@@ -971,22 +1024,154 @@ final class AppStore: ObservableObject {
         StatusItemController.shared.setVisible(data.settings.showMenuBarIcon)
     }
 
-    func refreshGitInfo(for entry: PathEntry) {
-        guard !entry.path.isEmpty, entry.exists, entry.isGitRepository else {
+    func setMainContentMode(_ mode: MainContentMode) {
+        mainContentMode = mode
+        if mode == .git {
+            refreshAllGitInfo(includeAPI: false)
+        }
+    }
+
+    /// Local git inspect for one entry; optionally also hit Gitea/Forgejo API.
+    func refreshGitInfo(for entry: PathEntry, includeAPI: Bool = false) {
+        guard !entry.path.isEmpty, entry.exists else {
             gitInfoCache[entry.id] = nil
             return
         }
+        guard entry.isGitRepository else {
+            gitInfoCache[entry.id] = GitInfo(isRepository: false, lastLocalSync: Date())
+            return
+        }
+
         let path = entry.path
         let id = entry.id
+        let hosts = data.settings.gitHosts
+        var pending = gitInfoCache[id] ?? GitInfo()
+        pending.isSyncing = true
+        gitInfoCache[id] = pending
+
         Task {
-            let info = await Task.detached(priority: .utility) {
-                GitInfo(
-                    branch: GitService.currentBranch(at: path),
-                    status: GitService.shortStatus(at: path)
-                )
+            let local = await Task.detached(priority: .utility) {
+                GitService.inspect(at: path)
             }.value
+
+            var info = GitInfo(
+                isRepository: local.isRepository,
+                branch: local.branch,
+                status: local.status,
+                remote: local.remote,
+                lastCommit: local.lastCommit,
+                dirtyCount: local.dirtyCount,
+                lastLocalSync: Date(),
+                isSyncing: includeAPI
+            )
+
+            if let parsed = GitService.parseRemoteURL(local.remote) {
+                info.remoteOwner = parsed.owner
+                info.remoteRepo = parsed.repo
+                if let matched = GitService.matchGitHost(remoteURL: local.remote, hosts: hosts) {
+                    info.matchedHostID = matched.id
+                    info.provider = matched.kind == .forgejo ? .forgejo : .gitea
+                } else {
+                    info.provider = parsed.provider
+                }
+            } else {
+                info.provider = .none
+            }
+
             gitInfoCache[id] = info
+
+            if includeAPI {
+                await syncRemoteAPIStatus(entryID: id)
+            } else {
+                var done = gitInfoCache[id] ?? info
+                done.isSyncing = false
+                gitInfoCache[id] = done
+            }
         }
+    }
+
+    /// Refresh all library paths (local git). API only when `includeAPI`.
+    func refreshAllGitInfo(includeAPI: Bool = false) {
+        isRefreshingAllGit = true
+        let entries = data.entries
+        Task {
+            for entry in entries {
+                refreshGitInfo(for: entry, includeAPI: includeAPI)
+                // Small stagger so we don't spawn hundreds of simultaneous processes.
+                try? await Task.sleep(nanoseconds: 30_000_000)
+            }
+            // Wait roughly for last jobs; UI also updates progressively.
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            isRefreshingAllGit = false
+            if includeAPI {
+                showToast(localization.text("git.sync.done"))
+            }
+        }
+    }
+
+    /// Gitea/Forgejo only: fetch remote repo metadata via API.
+    func syncRemoteAPIStatus(entryID: UUID) async {
+        guard var info = gitInfoCache[entryID] else { return }
+        guard let hostID = info.matchedHostID,
+              let host = data.settings.gitHosts.first(where: { $0.id == hostID }),
+              let owner = info.remoteOwner,
+              let repo = info.remoteRepo
+        else {
+            info.isSyncing = false
+            if info.provider == .github {
+                info.apiError = nil
+            } else if info.remote != nil, info.matchedHostID == nil {
+                info.apiError = localization.text("git.api.no.host")
+            }
+            gitInfoCache[entryID] = info
+            return
+        }
+
+        guard let token = KeychainStore.loadToken(hostID: hostID), !token.isEmpty else {
+            info.isSyncing = false
+            info.apiError = localization.text("githost.error.token")
+            gitInfoCache[entryID] = info
+            return
+        }
+
+        info.isSyncing = true
+        gitInfoCache[entryID] = info
+
+        do {
+            let remote = try await GiteaClient.getRepository(
+                host: host,
+                token: token,
+                owner: owner,
+                repo: repo
+            )
+            info.apiFullName = remote.fullName
+            info.apiPrivate = remote.privateRepo
+            info.apiEmpty = remote.empty
+            info.apiDefaultBranch = remote.defaultBranch
+            info.apiHTMLURL = remote.htmlURL
+            info.apiError = nil
+            info.lastAPISync = Date()
+        } catch {
+            info.apiError = error.localizedDescription
+        }
+        info.isSyncing = false
+        gitInfoCache[entryID] = info
+    }
+
+    func syncRemoteAPIStatus(for entry: PathEntry) {
+        Task {
+            // Ensure local snapshot first.
+            if gitInfoCache[entry.id] == nil {
+                refreshGitInfo(for: entry, includeAPI: true)
+            } else {
+                await syncRemoteAPIStatus(entryID: entry.id)
+            }
+        }
+    }
+
+    func openInLibrary(_ entryID: UUID) {
+        mainContentMode = .library
+        selectEntry(entryID)
     }
 
     func showToast(_ message: String) {

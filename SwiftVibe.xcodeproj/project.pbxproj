@@ -17,6 +17,7 @@
 		38C0490841A2E98E275C6A21 /* WindowSizeFixer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33FA9F9604776AB9DC8DFD0C /* WindowSizeFixer.swift */; };
 		3E9DBD5AEE46AEA9137D8945 /* SwiftVibeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAA55D8F425362BC17A792B8 /* SwiftVibeApp.swift */; };
 		4B95C3F4B5A6B277011B7A51 /* EditorScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DC1562F82AE25346CBFE48C /* EditorScanner.swift */; };
+		53755351363FCB5D899A474E /* GitManagementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8FE2DCDED89B596F06DD353 /* GitManagementView.swift */; };
 		5864F7FFA64486F6CFC01E06 /* AppData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87DAA598EA3E0CBAF85EBA78 /* AppData.swift */; };
 		5BA83CDE60882F78C55CD75D /* GiteaClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99CE05F8A9B2BB3A6B059812 /* GiteaClient.swift */; };
 		6C60DA77D79CCFECD8E44DAB /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61F3BB981BF5147160008B74 /* AppSettings.swift */; };
@@ -79,6 +80,7 @@
 		BE9B74120AE6EEA0B208F360 /* StatusItemController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusItemController.swift; sourceTree = "<group>"; };
 		D90A71A83B74269832C961FB /* EmptyStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyStateView.swift; sourceTree = "<group>"; };
 		DD56D7848CBB74E4E353EA53 /* TagEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagEditorView.swift; sourceTree = "<group>"; };
+		E8FE2DCDED89B596F06DD353 /* GitManagementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitManagementView.swift; sourceTree = "<group>"; };
 		EAA55D8F425362BC17A792B8 /* SwiftVibeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftVibeApp.swift; sourceTree = "<group>"; };
 		FF3BA4286FC249B7AA9B1A63 /* ToastView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToastView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -133,6 +135,14 @@
 				6C9D9F4A7C2EC9F431B28956 /* WindowManager.swift */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		4C98967C0695FA346117F327 /* Git */ = {
+			isa = PBXGroup;
+			children = (
+				E8FE2DCDED89B596F06DD353 /* GitManagementView.swift */,
+			);
+			path = Git;
 			sourceTree = "<group>";
 		};
 		5662D4141B5B4040AFAAA3A2 /* Settings */ = {
@@ -191,6 +201,7 @@
 			children = (
 				C75BAF71CF0E22C539B3E410 /* Components */,
 				59E1BE6674DB20C106D0AA4B /* Entry */,
+				4C98967C0695FA346117F327 /* Git */,
 				385099422D3656D368906FF9 /* Main */,
 				362C8ACF6F91826BC9DA4772 /* MenuBar */,
 				5662D4141B5B4040AFAAA3A2 /* Settings */,
@@ -303,6 +314,7 @@
 				38218D3506761EC8B976699E /* EntryListView.swift in Sources */,
 				127705149F576ACAA6B28D42 /* FileSystemNode.swift in Sources */,
 				2909B1C5536525321D6CC7AC /* GitHost.swift in Sources */,
+				53755351363FCB5D899A474E /* GitManagementView.swift in Sources */,
 				97F0A7AC1B8A0C5894E2F576 /* GitService.swift in Sources */,
 				5BA83CDE60882F78C55CD75D /* GiteaClient.swift in Sources */,
 				FAB5C3F295E74FE5D1F85C15 /* HerdrLauncher.swift in Sources */,

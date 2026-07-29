@@ -9,6 +9,33 @@ struct GitRepoInfo: Equatable {
     var dirtyCount: Int?
 }
 
+/// Inferred hosting provider from origin URL (local git only for GitHub).
+enum GitRemoteProvider: String, Equatable {
+    case none
+    case github
+    case gitea
+    case forgejo
+    case other
+
+    var displayKey: String {
+        switch self {
+        case .none: return "git.provider.none"
+        case .github: return "git.provider.github"
+        case .gitea: return "git.provider.gitea"
+        case .forgejo: return "git.provider.forgejo"
+        case .other: return "git.provider.other"
+        }
+    }
+}
+
+struct ParsedGitRemote: Equatable {
+    var url: String
+    var host: String?
+    var owner: String?
+    var repo: String?
+    var provider: GitRemoteProvider
+}
+
 enum GitService {
     static func isRepository(at path: String) -> Bool {
         let gitPath = (path as NSString).appendingPathComponent(".git")
@@ -36,20 +63,41 @@ enum GitService {
             || runExitOK(arguments: ["-C", path, "init"], timeout: 5)
     }
 
-    /// Set or add origin remote URL.
+    /// Set or add a named remote URL (e.g. `origin`, `gitea`, `forgejo`).
     @discardableResult
-    static func setOriginRemote(at path: String, url: String) -> Bool {
+    static func setRemote(at path: String, name: String, url: String) -> Bool {
         guard isRepository(at: path) else { return false }
-        if run(arguments: ["-C", path, "remote", "get-url", "origin"], timeout: 2) != nil {
+        let remoteName = sanitizeRemoteName(name)
+        guard !remoteName.isEmpty else { return false }
+        if run(arguments: ["-C", path, "remote", "get-url", remoteName], timeout: 2) != nil {
             return runExitOK(
-                arguments: ["-C", path, "remote", "set-url", "origin", url],
+                arguments: ["-C", path, "remote", "set-url", remoteName, url],
                 timeout: 3
             )
         }
         return runExitOK(
-            arguments: ["-C", path, "remote", "add", "origin", url],
+            arguments: ["-C", path, "remote", "add", remoteName, url],
             timeout: 3
         )
+    }
+
+    /// Whether a remote name already exists.
+    static func hasRemote(at path: String, name: String) -> Bool {
+        guard isRepository(at: path) else { return false }
+        return run(arguments: ["-C", path, "remote", "get-url", name], timeout: 2) != nil
+    }
+
+    static func sanitizeRemoteName(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_."))
+        let cleaned = trimmed.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" }
+        return String(cleaned)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "-."))
+    }
+
+    @discardableResult
+    static func setOriginRemote(at path: String, url: String) -> Bool {
+        setRemote(at: path, name: "origin", url: url)
     }
 
     /// Full snapshot for a path. Safe to call off main thread.
@@ -86,6 +134,76 @@ enum GitService {
             lastCommit: lastCommit,
             dirtyCount: dirtyCount
         )
+    }
+
+    /// Parse `origin` URL into host/owner/repo + provider hint.
+    static func parseRemoteURL(_ raw: String?) -> ParsedGitRemote? {
+        guard let raw, !raw.isEmpty else { return nil }
+        var url = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // git@host:owner/repo.git
+        if url.hasPrefix("git@"), let colon = url.firstIndex(of: ":") {
+            let hostPart = String(url[url.index(url.startIndex, offsetBy: 4)..<colon])
+            var pathPart = String(url[url.index(after: colon)...])
+            if pathPart.hasSuffix(".git") { pathPart = String(pathPart.dropLast(4)) }
+            let parts = pathPart.split(separator: "/").map(String.init)
+            let owner = parts.count >= 2 ? parts[parts.count - 2] : parts.first
+            let repo = parts.last
+            return ParsedGitRemote(
+                url: raw,
+                host: hostPart,
+                owner: owner,
+                repo: repo,
+                provider: provider(forHost: hostPart)
+            )
+        }
+
+        // ssh://git@host/owner/repo.git
+        if url.hasPrefix("ssh://") {
+            url = String(url.dropFirst(6))
+            if url.hasPrefix("git@") { url = String(url.dropFirst(4)) }
+        }
+
+        // https://host/owner/repo.git
+        if let u = URL(string: url), let host = u.host {
+            var path = u.path
+            if path.hasPrefix("/") { path = String(path.dropFirst()) }
+            if path.hasSuffix(".git") { path = String(path.dropLast(4)) }
+            let parts = path.split(separator: "/").map(String.init)
+            let owner = parts.count >= 2 ? parts[parts.count - 2] : parts.first
+            let repo = parts.last
+            return ParsedGitRemote(
+                url: raw,
+                host: host,
+                owner: owner,
+                repo: repo,
+                provider: provider(forHost: host)
+            )
+        }
+
+        return ParsedGitRemote(url: raw, host: nil, owner: nil, repo: nil, provider: .other)
+    }
+
+    static func provider(forHost host: String) -> GitRemoteProvider {
+        let h = host.lowercased()
+        if h == "github.com" || h.hasSuffix(".github.com") { return .github }
+        return .other
+    }
+
+    /// Match origin host against configured Gitea/Forgejo hosts.
+    static func matchGitHost(remoteURL: String?, hosts: [GitHost]) -> GitHost? {
+        guard let parsed = parseRemoteURL(remoteURL), let remoteHost = parsed.host?.lowercased() else {
+            return nil
+        }
+        for host in hosts {
+            guard let base = URL(string: host.baseURL), let hostName = base.host?.lowercased() else {
+                continue
+            }
+            if remoteHost == hostName || remoteHost.hasSuffix(".\(hostName)") {
+                return host
+            }
+        }
+        return nil
     }
 
     private static func run(arguments: [String], timeout: TimeInterval) -> String? {

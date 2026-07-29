@@ -442,7 +442,7 @@ struct SettingsView: View {
                             .background(Color.accentColor.opacity(0.15))
                             .clipShape(Capsule())
                     }
-                    if store.token(for: host.id) == nil {
+                    if !store.hasToken(for: host.id) {
                         Text(store.localization.text("githost.no.token"))
                             .font(.caption2)
                             .foregroundStyle(.orange)
@@ -854,16 +854,19 @@ struct GitHostEditorView: View {
                 defaultOwner: owner,
                 isDefault: store.data.settings.gitHosts.isEmpty
             )
-            store.addGitHost(host, token: token)
+            guard !token.isEmpty else { return }
+            // Always dismiss after attempt; toast reports success/failure.
+            _ = store.addGitHost(host, token: token)
+            dismiss()
         case .edit(let existing):
             var host = existing
             host.name = name
             host.baseURL = baseURL
             host.kind = kind
             host.defaultOwner = owner
-            store.updateGitHost(host, token: token.isEmpty ? nil : token)
+            _ = store.updateGitHost(host, token: token.isEmpty ? nil : token)
+            dismiss()
         }
-        dismiss()
     }
 
     private func runTest() async {

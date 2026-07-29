@@ -10,7 +10,9 @@ struct CreateRemoteRepoView: View {
     @State private var repoName: String = ""
     @State private var owner: String = ""
     @State private var isPrivate = true
-    @State private var setOrigin = true
+    @State private var setRemote = true
+    @State private var remoteName = "gitea"
+    @State private var hasOrigin = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -30,6 +32,12 @@ struct CreateRemoteRepoView: View {
                         Text("\(host.name) (\(host.kind.displayName))").tag(Optional(host.id))
                     }
                 }
+                .onChange(of: hostID) { newID in
+                    if let host = store.data.settings.gitHosts.first(where: { $0.id == newID }) {
+                        owner = host.defaultOwner
+                        applyDefaultRemoteName(for: host)
+                    }
+                }
 
                 TextField(store.localization.text("githost.repo.name"), text: $repoName)
                     .textFieldStyle(.roundedBorder)
@@ -41,7 +49,20 @@ struct CreateRemoteRepoView: View {
                     .foregroundStyle(.secondary)
 
                 Toggle(store.localization.text("githost.private"), isOn: $isPrivate)
-                Toggle(store.localization.text("githost.set.origin"), isOn: $setOrigin)
+
+                Toggle(store.localization.text("githost.set.remote"), isOn: $setRemote)
+
+                if setRemote {
+                    TextField(store.localization.text("githost.remote.name"), text: $remoteName)
+                        .textFieldStyle(.roundedBorder)
+                    Text(
+                        hasOrigin
+                            ? store.localization.text("githost.remote.hint.origin")
+                            : store.localization.text("githost.remote.hint")
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
             }
 
             HStack {
@@ -51,23 +72,24 @@ struct CreateRemoteRepoView: View {
                     create()
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(selectedHost == nil || repoName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(
+                    selectedHost == nil
+                        || repoName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        || (setRemote && GitService.sanitizeRemoteName(remoteName).isEmpty)
+                )
             }
         }
         .padding(24)
-        .frame(width: 440)
+        .frame(width: 460)
         .onAppear {
             repoName = GiteaClient.sanitizeRepoName(entry.name)
+            hasOrigin = GitService.hasRemote(at: entry.path, name: "origin")
             if hostID == nil {
                 hostID = store.defaultGitHost?.id ?? store.data.settings.gitHosts.first?.id
             }
             if let host = selectedHost {
                 owner = host.defaultOwner
-            }
-        }
-        .onChange(of: hostID) { newID in
-            if let host = store.data.settings.gitHosts.first(where: { $0.id == newID }) {
-                owner = host.defaultOwner
+                applyDefaultRemoteName(for: host)
             }
         }
     }
@@ -75,6 +97,21 @@ struct CreateRemoteRepoView: View {
     private var selectedHost: GitHost? {
         guard let hostID else { return nil }
         return store.data.settings.gitHosts.first { $0.id == hostID }
+    }
+
+    private func applyDefaultRemoteName(for host: GitHost) {
+        // Keep origin free for GitHub; use host kind as default remote name.
+        let preferred: String
+        switch host.kind {
+        case .gitea: preferred = "gitea"
+        case .forgejo: preferred = "forgejo"
+        }
+        if hasOrigin {
+            remoteName = preferred
+        } else if remoteName.isEmpty || remoteName == "origin" || remoteName == "gitea" || remoteName == "forgejo" {
+            // No origin yet: still prefer kind name so GitHub can take origin later.
+            remoteName = preferred
+        }
     }
 
     private func create() {
@@ -86,7 +123,8 @@ struct CreateRemoteRepoView: View {
             repoName: repoName,
             owner: ownerValue.isEmpty ? nil : ownerValue,
             isPrivate: isPrivate,
-            setOrigin: setOrigin
+            setRemote: setRemote,
+            remoteName: remoteName
         )
         dismiss()
     }

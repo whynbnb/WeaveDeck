@@ -15,10 +15,83 @@ final class LocalizationStore: ObservableObject {
             "kind.project": ["en": "Project", "zh-Hans": "项目"],
             "kind.workspace": ["en": "Workspace", "zh-Hans": "工作区"],
             "nav.library": ["en": "Library", "zh-Hans": "库"],
+            "nav.git": ["en": "Git", "zh-Hans": "Git"],
+            "nav.views": ["en": "Views", "zh-Hans": "视图"],
             "search.placeholder": ["en": "Search", "zh-Hans": "搜索"],
             "nav.type": ["en": "Type", "zh-Hans": "类型"],
             "nav.tags": ["en": "Tags", "zh-Hans": "标签"],
             "nav.settings": ["en": "Settings", "zh-Hans": "设置"],
+            "git.page.title": ["en": "Git", "zh-Hans": "Git 管理"],
+            "git.page.empty": [
+                "en": "No paths match this filter.",
+                "zh-Hans": "没有符合筛选的路径。"
+            ],
+            "git.page.help.title": ["en": "About Git view", "zh-Hans": "关于 Git 视图"],
+            "git.page.help.body": [
+                "en": "Local status comes from git on disk. GitHub is tracked via origin only (manual refresh). Gitea/Forgejo can sync remote metadata via API when a matching host + token is configured.",
+                "zh-Hans": "本地状态来自磁盘上的 git。GitHub 仅通过 origin 追踪（手动刷新）。Gitea/Forgejo 在配置了匹配主机与 Token 后可用 API 同步远端元数据。"
+            ],
+            "git.page.help.hosts": [
+                "en": "Configured hosts:",
+                "zh-Hans": "已配置主机："
+            ],
+            "git.page.help.no.hosts": [
+                "en": "No Gitea/Forgejo hosts — add them in Settings → Git Hosts for API sync.",
+                "zh-Hans": "尚未配置 Gitea/Forgejo — 请在 设置 → Git 主机 添加以使用 API 同步。"
+            ],
+            "git.filter.all": ["en": "All paths", "zh-Hans": "全部路径"],
+            "git.filter.repos": ["en": "Git repos", "zh-Hans": "Git 仓库"],
+            "git.filter.dirty": ["en": "Dirty", "zh-Hans": "有改动"],
+            "git.filter.github": ["en": "GitHub", "zh-Hans": "GitHub"],
+            "git.filter.gitea": ["en": "Gitea/Forgejo", "zh-Hans": "Gitea/Forgejo"],
+            "git.filter.noremote": ["en": "No origin", "zh-Hans": "无 origin"],
+            "git.provider.none": ["en": "Local", "zh-Hans": "本地"],
+            "git.provider.github": ["en": "GitHub", "zh-Hans": "GitHub"],
+            "git.provider.gitea": ["en": "Gitea", "zh-Hans": "Gitea"],
+            "git.provider.forgejo": ["en": "Forgejo", "zh-Hans": "Forgejo"],
+            "git.provider.other": ["en": "Remote", "zh-Hans": "远程"],
+            "git.provider.hosts": ["en": "Gitea host", "zh-Hans": "可建库"],
+            "git.card.can.create": [
+                "en": "You can still create a Gitea/Forgejo repo for this path.",
+                "zh-Hans": "仍可在 Gitea/Forgejo 上为该路径创建仓库。"
+            ],
+            "git.card.hosts.available": [
+                "en": "Gitea/Forgejo hosts ready — create or sync in parallel with origin.",
+                "zh-Hans": "已配置 Gitea/Forgejo，可与 origin（如 GitHub）并行建库/同步。"
+            ],
+            "git.action.refresh.local": ["en": "Refresh local", "zh-Hans": "刷新本地"],
+            "git.action.sync.api": ["en": "Sync remotes", "zh-Hans": "同步远端"],
+            "git.action.sync.api.hint": [
+                "en": "Local git for all; API only for Gitea/Forgejo hosts with tokens.",
+                "zh-Hans": "全部刷新本地 git；仅对已配置 Token 的 Gitea/Forgejo 调 API。"
+            ],
+            "git.action.sync.one": ["en": "Sync API", "zh-Hans": "同步 API"],
+            "git.action.open.library": ["en": "Open in Library", "zh-Hans": "在库中打开"],
+            "git.action.open.web": ["en": "Open in browser", "zh-Hans": "浏览器打开"],
+            "git.sync.done": ["en": "Git sync finished", "zh-Hans": "Git 同步完成"],
+            "git.card.not.repo": ["en": "Not a Git repository", "zh-Hans": "非 Git 仓库"],
+            "git.card.no.origin": ["en": "No origin", "zh-Hans": "无 origin"],
+            "git.card.github.manual": [
+                "en": "GitHub: status from local git only. Auto sync later.",
+                "zh-Hans": "GitHub：仅本地 git 状态。自动同步以后再加。"
+            ],
+            "git.card.api": ["en": "Remote API", "zh-Hans": "远端 API"],
+            "git.card.api.idle": [
+                "en": "Not synced yet — use Sync API.",
+                "zh-Hans": "尚未同步 — 点「同步 API」。"
+            ],
+            "git.card.syncing": ["en": "Syncing…", "zh-Hans": "同步中…"],
+            "git.card.remote.name": ["en": "Remote", "zh-Hans": "远端"],
+            "git.card.remote.branch": ["en": "Default branch", "zh-Hans": "默认分支"],
+            "git.card.visibility": ["en": "Visibility", "zh-Hans": "可见性"],
+            "git.card.public": ["en": "Public", "zh-Hans": "公开"],
+            "git.card.remote.empty": ["en": "Remote repo is empty", "zh-Hans": "远端仓库为空"],
+            "git.card.local.sync": ["en": "Local", "zh-Hans": "本地"],
+            "git.card.api.sync": ["en": "API", "zh-Hans": "API"],
+            "git.api.no.host": [
+                "en": "Origin host not in Settings → Git Hosts",
+                "zh-Hans": "origin 主机未在 设置 → Git 主机 中配置"
+            ],
             "filter.all.types": ["en": "All Types", "zh-Hans": "全部类型"],
             "filter.all.tags": ["en": "All Tags", "zh-Hans": "全部标签"],
             "tags.empty": ["en": "No tags yet", "zh-Hans": "暂无标签"],
@@ -135,8 +208,8 @@ final class LocalizationStore: ObservableObject {
             "settings.tab.git": ["en": "Git Hosts", "zh-Hans": "Git 主机"],
             "settings.githosts": ["en": "Gitea / Forgejo", "zh-Hans": "Gitea / Forgejo"],
             "settings.githost.hint": [
-                "en": "Add local or remote Gitea/Forgejo via base URL + access token. Tokens are stored in Keychain.",
-                "zh-Hans": "通过 Base URL + Access Token 添加本地或远端 Gitea/Forgejo。Token 保存在钥匙串。"
+                "en": "Add local or remote Gitea/Forgejo via base URL + access token. Tokens are stored under Application Support (not the system Keychain dialog).",
+                "zh-Hans": "通过 Base URL + Access Token 添加本地或远端 Gitea/Forgejo。Token 保存在 Application Support（避免系统钥匙串弹窗/损坏条目）。"
             ],
             "settings.githost.empty": [
                 "en": "No Git hosts yet.",
@@ -160,6 +233,11 @@ final class LocalizationStore: ObservableObject {
             "githost.test": ["en": "Test Connection", "zh-Hans": "测试连接"],
             "githost.test.ok": ["en": "Connected as", "zh-Hans": "已连接，用户"],
             "githost.no.token": ["en": "No token", "zh-Hans": "无 Token"],
+            "githost.token.saved": ["en": "Token saved", "zh-Hans": "Token 已保存"],
+            "githost.token.save.failed": [
+                "en": "Failed to save token — try again",
+                "zh-Hans": "Token 保存失败 — 请重试"
+            ],
             "githost.error.token": [
                 "en": "Access token missing — add it in Settings → Git Hosts",
                 "zh-Hans": "缺少 Access Token — 请在 设置 → Git 主机 中添加"
@@ -169,7 +247,17 @@ final class LocalizationStore: ObservableObject {
             "dialog.create.remote": ["en": "Create Remote Repository", "zh-Hans": "创建远程仓库"],
             "githost.repo.name": ["en": "Repository name", "zh-Hans": "仓库名"],
             "githost.private": ["en": "Private", "zh-Hans": "私有"],
-            "githost.set.origin": ["en": "Set local git origin", "zh-Hans": "设置本地 origin"],
+            "githost.set.origin": ["en": "Set local git remote", "zh-Hans": "设置本地 remote"],
+            "githost.set.remote": ["en": "Add local git remote", "zh-Hans": "添加本地 remote"],
+            "githost.remote.name": ["en": "Remote name", "zh-Hans": "Remote 名称"],
+            "githost.remote.hint": [
+                "en": "Default is gitea/forgejo so GitHub can keep origin.",
+                "zh-Hans": "默认 gitea/forgejo，便于 GitHub 继续占用 origin。"
+            ],
+            "githost.remote.hint.origin": [
+                "en": "origin already exists — use another name (e.g. gitea).",
+                "zh-Hans": "已有 origin — 请用其它名称（如 gitea）。"
+            ],
             "githost.host": ["en": "Host", "zh-Hans": "主机"],
             "settings.terminals": ["en": "Terminals", "zh-Hans": "终端"],
             "settings.editors": ["en": "Editors", "zh-Hans": "编辑器"],

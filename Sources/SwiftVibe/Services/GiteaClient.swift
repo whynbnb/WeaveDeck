@@ -16,6 +16,16 @@ enum GiteaClient {
         let fullName: String?
     }
 
+    struct RemoteRepoStatus: Equatable {
+        let fullName: String
+        let privateRepo: Bool
+        let empty: Bool
+        let defaultBranch: String?
+        let htmlURL: String?
+        let cloneURL: String?
+        let updatedAt: String?
+    }
+
     static func testConnection(host: GitHost, token: String) async throws -> UserInfo {
         let data = try await request(
             host: host,
@@ -30,6 +40,37 @@ enum GiteaClient {
             throw APIError.invalidResponse
         }
         return UserInfo(login: login, fullName: root["full_name"] as? String)
+    }
+
+    /// Fetch remote repo status: `GET /api/v1/repos/{owner}/{repo}`.
+    static func getRepository(
+        host: GitHost,
+        token: String,
+        owner: String,
+        repo: String
+    ) async throws -> RemoteRepoStatus {
+        let o = owner.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? owner
+        let r = repo.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? repo
+        let data = try await request(
+            host: host,
+            token: token,
+            method: "GET",
+            path: "/api/v1/repos/\(o)/\(r)",
+            body: nil
+        )
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let fullName = root["full_name"] as? String
+        else { throw APIError.invalidResponse }
+
+        return RemoteRepoStatus(
+            fullName: fullName,
+            privateRepo: (root["private"] as? Bool) ?? false,
+            empty: (root["empty"] as? Bool) ?? false,
+            defaultBranch: root["default_branch"] as? String,
+            htmlURL: root["html_url"] as? String,
+            cloneURL: root["clone_url"] as? String,
+            updatedAt: root["updated_at"] as? String
+        )
     }
 
     /// Create a repository under the token user, or under `owner` (user/org) when set.
@@ -93,6 +134,27 @@ enum GiteaClient {
 
     // MARK: - HTTP
 
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 20
+        config.timeoutIntervalForResource = 30
+        config.waitsForConnectivity = false
+        config.allowsCellularAccess = true
+        config.allowsExpensiveNetworkAccess = true
+        config.allowsConstrainedNetworkAccess = true
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: config)
+    }()
+
+    private static func absoluteURL(host: GitHost, path: String) throws -> URL {
+        let base = GitHost.normalizeBaseURL(host.baseURL)
+        guard !base.isEmpty else { throw APIError.invalidURL }
+        let p = path.hasPrefix("/") ? path : "/" + path
+        // Prefer string concat — `URL(relativeTo:)` is flaky with IP:port bases.
+        guard let url = URL(string: base + p) else { throw APIError.invalidURL }
+        return url
+    }
+
     private static func request(
         host: GitHost,
         token: String,
@@ -100,11 +162,45 @@ enum GiteaClient {
         path: String,
         body: [String: Any]?
     ) async throws -> Data {
-        guard let base = host.apiBaseURL else { throw APIError.invalidURL }
-        guard let url = URL(string: path, relativeTo: base)?.absoluteURL else {
-            throw APIError.invalidURL
+        let url = try absoluteURL(host: host, path: path)
+        var bodyData: Data?
+        if let body {
+            bodyData = try JSONSerialization.data(withJSONObject: body)
         }
 
+        // 1) URLSession
+        do {
+            return try await requestURLSession(
+                url: url,
+                method: method,
+                token: token,
+                body: bodyData
+            )
+        } catch let error as APIError {
+            // 2) curl fallback for LAN/ATS false "offline" (-1009) when shell can reach the host.
+            if case .transport(let urlError) = error,
+               [.notConnectedToInternet, .networkConnectionLost, .cannotConnectToHost,
+                .timedOut, .dnsLookupFailed].contains(urlError.code)
+            {
+                if let data = try? requestViaCurl(
+                    url: url,
+                    method: method,
+                    token: token,
+                    body: bodyData
+                ) {
+                    return data
+                }
+            }
+            throw error
+        }
+    }
+
+    private static func requestURLSession(
+        url: URL,
+        method: String,
+        token: String,
+        body: Data?
+    ) async throws -> Data {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.timeoutInterval = 20
@@ -112,11 +208,11 @@ enum GiteaClient {
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+            req.httpBody = body
         }
 
         do {
-            let (data, response) = try await URLSession.shared.data(for: req)
+            let (data, response) = try await session.data(for: req)
             guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
             guard (200..<300).contains(http.statusCode) else {
                 let message = String(data: data, encoding: .utf8) ?? ""
@@ -130,6 +226,65 @@ enum GiteaClient {
         } catch {
             throw APIError.transportMessage(error.localizedDescription)
         }
+    }
+
+    /// Fallback when URLSession reports offline on reachable LAN hosts (common on recent macOS).
+    private static func requestViaCurl(
+        url: URL,
+        method: String,
+        token: String,
+        body: Data?
+    ) throws -> Data {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
+        var args = [
+            "-sS",
+            "-X", method,
+            "-H", "Authorization: token \(token)",
+            "-H", "Accept: application/json",
+            "--connect-timeout", "8",
+            "--max-time", "25",
+            "-w", "\n%{http_code}"
+        ]
+        if body != nil {
+            args += ["-H", "Content-Type: application/json", "--data-binary", "@-"]
+        }
+        args.append(url.absoluteString)
+        process.arguments = args
+
+        let stdin = Pipe()
+        let stdout = Pipe()
+        let stderr = Pipe()
+        process.standardInput = body == nil ? FileHandle.nullDevice : stdin
+        process.standardOutput = stdout
+        process.standardError = stderr
+
+        try process.run()
+        if let body {
+            stdin.fileHandleForWriting.write(body)
+            try? stdin.fileHandleForWriting.close()
+        }
+        process.waitUntilExit()
+
+        let out = stdout.fileHandleForReading.readDataToEndOfFile()
+        let err = String(data: stderr.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        guard process.terminationStatus == 0, let text = String(data: out, encoding: .utf8) else {
+            throw APIError.transportMessage(
+                err.isEmpty ? "curl failed for \(url.absoluteString)" : err
+            )
+        }
+
+        // Last line is HTTP status from -w.
+        var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        guard let statusLine = lines.popLast(), let code = Int(statusLine.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            throw APIError.invalidResponse
+        }
+        let bodyText = lines.joined(separator: "\n")
+        let data = Data(bodyText.utf8)
+        guard (200..<300).contains(code) else {
+            throw APIError.httpStatus(code, bodyText)
+        }
+        return data
     }
 
     private static func parseCreatedRepo(_ data: Data) throws -> CreatedRepo {
@@ -190,12 +345,14 @@ enum GiteaClient {
                 case .timedOut:
                     return "Connection timed out"
                 case .notConnectedToInternet, .networkConnectionLost:
-                    // Often misleading for localhost when service is down or ATS/entitlements block.
-                    return "Network error — check URL, service is running, and app network permission"
+                    // macOS often mislabels LAN/ATS/local-network-permission failures as "offline".
+                    return "Network error (code \(err.errorCode)) — for LAN HTTP: allow Local Network for SwiftVibe in System Settings → Privacy, and rebuild after ATS update"
                 case .appTransportSecurityRequiresSecureConnection:
-                    return "HTTP blocked by App Transport Security — use HTTPS or allow local networking"
+                    return "HTTP blocked by App Transport Security — rebuild app with NSAllowsArbitraryLoads / local networking"
+                case .secureConnectionFailed:
+                    return "TLS failed — if using HTTP, ensure ATS allows cleartext"
                 default:
-                    return err.localizedDescription
+                    return "\(err.localizedDescription) (code \(err.errorCode))"
                 }
             case .transportMessage(let msg):
                 return msg
