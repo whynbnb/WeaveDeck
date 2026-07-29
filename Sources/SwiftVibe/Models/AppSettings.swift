@@ -82,6 +82,9 @@ struct AppSettings: Codable, Equatable {
     var herdrPath: String
     /// Use `herdr --session <entry-name>` for reattachable sessions.
     var herdrUseNamedSession: Bool
+    /// Gitea / Forgejo hosts (token in Keychain by host id).
+    var gitHosts: [GitHost]
+    var defaultGitHostID: UUID?
 
     static let menuListMin = 1
     static let menuListMax = 20
@@ -100,13 +103,16 @@ struct AppSettings: Codable, Equatable {
         frequentLimit: 5,
         herdrEnabled: true,
         herdrPath: "",
-        herdrUseNamedSession: true
+        herdrUseNamedSession: true,
+        gitHosts: [],
+        defaultGitHostID: nil
     )
 
     enum CodingKeys: String, CodingKey {
         case theme, language, defaultTerminalID, terminals, editors, defaultEditorID
         case showMenuBarIcon, menuBarClickAction, launchAtLogin, recentLimit, frequentLimit
         case herdrEnabled, herdrPath, herdrUseNamedSession
+        case gitHosts, defaultGitHostID
     }
 
     init(
@@ -123,7 +129,9 @@ struct AppSettings: Codable, Equatable {
         frequentLimit: Int,
         herdrEnabled: Bool,
         herdrPath: String,
-        herdrUseNamedSession: Bool
+        herdrUseNamedSession: Bool,
+        gitHosts: [GitHost],
+        defaultGitHostID: UUID?
     ) {
         self.theme = theme
         self.language = language
@@ -139,6 +147,8 @@ struct AppSettings: Codable, Equatable {
         self.herdrEnabled = herdrEnabled
         self.herdrPath = herdrPath
         self.herdrUseNamedSession = herdrUseNamedSession
+        self.gitHosts = gitHosts
+        self.defaultGitHostID = defaultGitHostID
     }
 
     init(from decoder: Decoder) throws {
@@ -158,6 +168,8 @@ struct AppSettings: Codable, Equatable {
         herdrEnabled = try c.decodeIfPresent(Bool.self, forKey: .herdrEnabled) ?? true
         herdrPath = try c.decodeIfPresent(String.self, forKey: .herdrPath) ?? ""
         herdrUseNamedSession = try c.decodeIfPresent(Bool.self, forKey: .herdrUseNamedSession) ?? true
+        gitHosts = try c.decodeIfPresent([GitHost].self, forKey: .gitHosts) ?? []
+        defaultGitHostID = try c.decodeIfPresent(UUID.self, forKey: .defaultGitHostID)
     }
 
     static func clampMenuLimit(_ value: Int) -> Int {

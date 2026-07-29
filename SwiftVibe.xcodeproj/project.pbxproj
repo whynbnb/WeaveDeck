@@ -11,13 +11,16 @@
 		127705149F576ACAA6B28D42 /* FileSystemNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95AF7BCFB75451A2634DA2A4 /* FileSystemNode.swift */; };
 		1E8C29C431865725A4B7FF21 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64ED67111D9EDE7B56B01424 /* SettingsView.swift */; };
 		20857ED21E089D47BF16164D /* EmptyStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D90A71A83B74269832C961FB /* EmptyStateView.swift */; };
+		2909B1C5536525321D6CC7AC /* GitHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 184F6376DE4D89744A831E74 /* GitHost.swift */; };
 		2FC49711C8516460403CF8E7 /* DirectoryScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B20994DA0C5704379EEDEAB /* DirectoryScanner.swift */; };
 		38218D3506761EC8B976699E /* EntryListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D497400031EB69CEEDE2EA9 /* EntryListView.swift */; };
 		38C0490841A2E98E275C6A21 /* WindowSizeFixer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33FA9F9604776AB9DC8DFD0C /* WindowSizeFixer.swift */; };
 		3E9DBD5AEE46AEA9137D8945 /* SwiftVibeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAA55D8F425362BC17A792B8 /* SwiftVibeApp.swift */; };
 		4B95C3F4B5A6B277011B7A51 /* EditorScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DC1562F82AE25346CBFE48C /* EditorScanner.swift */; };
 		5864F7FFA64486F6CFC01E06 /* AppData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87DAA598EA3E0CBAF85EBA78 /* AppData.swift */; };
+		5BA83CDE60882F78C55CD75D /* GiteaClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99CE05F8A9B2BB3A6B059812 /* GiteaClient.swift */; };
 		6C60DA77D79CCFECD8E44DAB /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61F3BB981BF5147160008B74 /* AppSettings.swift */; };
+		6EDCF5325835ADDAEE28E0F3 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54126BCCC4EDCF4C49D132C7 /* KeychainStore.swift */; };
 		78171FECD4EAF2EA4201BDD8 /* ToastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF3BA4286FC249B7AA9B1A63 /* ToastView.swift */; };
 		7DB4EE97CB6EF0EC4E6CF2CB /* TerminalScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E7C4B4989B506C6BC0C30F0 /* TerminalScanner.swift */; };
 		7E1244CB306FE5AD6F9E666A /* EditorApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCEF3B0F4E9CDCC59C5139D /* EditorApp.swift */; };
@@ -28,6 +31,7 @@
 		AAFDA5A2EB5461EC84573CD8 /* LocalizationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3D028F9C4B7FEA249248C2E /* LocalizationStore.swift */; };
 		B0EB6D2A0E72EC0727D59BF7 /* StatusItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE9B74120AE6EEA0B208F360 /* StatusItemController.swift */; };
 		B551BD3723FADAE8B2152CA4 /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E8FABFF221BF7C3C2F9053E /* MenuBarView.swift */; };
+		C51C1CB57BE3551BBFCE5995 /* CreateRemoteRepoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A3EDF4BE649F55B192D0226 /* CreateRemoteRepoView.swift */; };
 		CBCA2166070240F187450831 /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3039EBB2DA95EB49C75312D6 /* AppStore.swift */; };
 		CE9F87BF5397C6F63744A4DA /* EditorLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4229B0A9DD30EA69A1CF0D79 /* EditorLauncher.swift */; };
 		DB672C1B28EF19056950FDEE /* TerminalLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54A4A8B87ABCC4EB9AFC4D73 /* TerminalLauncher.swift */; };
@@ -42,6 +46,7 @@
 
 /* Begin PBXFileReference section */
 		003E5DCE4638ACE443CC0ED9 /* WorkspaceBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceBrowserView.swift; sourceTree = "<group>"; };
+		184F6376DE4D89744A831E74 /* GitHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHost.swift; sourceTree = "<group>"; };
 		1B95B1723C933D4016849189 /* HerdrLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HerdrLauncher.swift; sourceTree = "<group>"; };
 		1D497400031EB69CEEDE2EA9 /* EntryListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryListView.swift; sourceTree = "<group>"; };
 		2E7C4B4989B506C6BC0C30F0 /* TerminalScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalScanner.swift; sourceTree = "<group>"; };
@@ -52,6 +57,7 @@
 		4229B0A9DD30EA69A1CF0D79 /* EditorLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorLauncher.swift; sourceTree = "<group>"; };
 		466F6C9E6DD60FFE108A9DC8 /* PathEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PathEntry.swift; sourceTree = "<group>"; };
 		53E82F46985012B2CC901782 /* PersistenceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistenceService.swift; sourceTree = "<group>"; };
+		54126BCCC4EDCF4C49D132C7 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		54A4A8B87ABCC4EB9AFC4D73 /* TerminalLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalLauncher.swift; sourceTree = "<group>"; };
 		55B03F831AB643CE79760042 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		5638BECDBA73DBFC23CF579A /* SwiftVibe.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftVibe.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -63,8 +69,10 @@
 		6E113FFFACC2BCE5B9193D36 /* MainWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowView.swift; sourceTree = "<group>"; };
 		87B05140AA85CB28B8A559A0 /* EntryEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryEditorView.swift; sourceTree = "<group>"; };
 		87DAA598EA3E0CBAF85EBA78 /* AppData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppData.swift; sourceTree = "<group>"; };
+		8A3EDF4BE649F55B192D0226 /* CreateRemoteRepoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateRemoteRepoView.swift; sourceTree = "<group>"; };
 		8DC1562F82AE25346CBFE48C /* EditorScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorScanner.swift; sourceTree = "<group>"; };
 		95AF7BCFB75451A2634DA2A4 /* FileSystemNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileSystemNode.swift; sourceTree = "<group>"; };
+		99CE05F8A9B2BB3A6B059812 /* GiteaClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GiteaClient.swift; sourceTree = "<group>"; };
 		A3D028F9C4B7FEA249248C2E /* LocalizationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationStore.swift; sourceTree = "<group>"; };
 		ACBB33268E74B05CFBB7C96D /* GitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitService.swift; sourceTree = "<group>"; };
 		AD3262F5150D784645FFF61F /* EntryDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryDetailView.swift; sourceTree = "<group>"; };
@@ -138,6 +146,7 @@
 		59E1BE6674DB20C106D0AA4B /* Entry */ = {
 			isa = PBXGroup;
 			children = (
+				8A3EDF4BE649F55B192D0226 /* CreateRemoteRepoView.swift */,
 				AD3262F5150D784645FFF61F /* EntryDetailView.swift */,
 				87B05140AA85CB28B8A559A0 /* EntryEditorView.swift */,
 				1D497400031EB69CEEDE2EA9 /* EntryListView.swift */,
@@ -196,6 +205,7 @@
 				61F3BB981BF5147160008B74 /* AppSettings.swift */,
 				5FCEF3B0F4E9CDCC59C5139D /* EditorApp.swift */,
 				95AF7BCFB75451A2634DA2A4 /* FileSystemNode.swift */,
+				184F6376DE4D89744A831E74 /* GitHost.swift */,
 				466F6C9E6DD60FFE108A9DC8 /* PathEntry.swift */,
 				6C0DF39F320042464E1A8F34 /* TerminalApp.swift */,
 			);
@@ -208,8 +218,10 @@
 				3B20994DA0C5704379EEDEAB /* DirectoryScanner.swift */,
 				4229B0A9DD30EA69A1CF0D79 /* EditorLauncher.swift */,
 				8DC1562F82AE25346CBFE48C /* EditorScanner.swift */,
+				99CE05F8A9B2BB3A6B059812 /* GiteaClient.swift */,
 				ACBB33268E74B05CFBB7C96D /* GitService.swift */,
 				1B95B1723C933D4016849189 /* HerdrLauncher.swift */,
+				54126BCCC4EDCF4C49D132C7 /* KeychainStore.swift */,
 				A3D028F9C4B7FEA249248C2E /* LocalizationStore.swift */,
 				53E82F46985012B2CC901782 /* PersistenceService.swift */,
 				54A4A8B87ABCC4EB9AFC4D73 /* TerminalLauncher.swift */,
@@ -280,6 +292,7 @@
 				9DD453378DFB06B5C519E2DA /* AppDelegate.swift in Sources */,
 				6C60DA77D79CCFECD8E44DAB /* AppSettings.swift in Sources */,
 				CBCA2166070240F187450831 /* AppStore.swift in Sources */,
+				C51C1CB57BE3551BBFCE5995 /* CreateRemoteRepoView.swift in Sources */,
 				2FC49711C8516460403CF8E7 /* DirectoryScanner.swift in Sources */,
 				7E1244CB306FE5AD6F9E666A /* EditorApp.swift in Sources */,
 				CE9F87BF5397C6F63744A4DA /* EditorLauncher.swift in Sources */,
@@ -289,8 +302,11 @@
 				F7CB450BCAA78BA6968B1A18 /* EntryEditorView.swift in Sources */,
 				38218D3506761EC8B976699E /* EntryListView.swift in Sources */,
 				127705149F576ACAA6B28D42 /* FileSystemNode.swift in Sources */,
+				2909B1C5536525321D6CC7AC /* GitHost.swift in Sources */,
 				97F0A7AC1B8A0C5894E2F576 /* GitService.swift in Sources */,
+				5BA83CDE60882F78C55CD75D /* GiteaClient.swift in Sources */,
 				FAB5C3F295E74FE5D1F85C15 /* HerdrLauncher.swift in Sources */,
+				6EDCF5325835ADDAEE28E0F3 /* KeychainStore.swift in Sources */,
 				AAFDA5A2EB5461EC84573CD8 /* LocalizationStore.swift in Sources */,
 				A315995E996D7F7451DF5647 /* MainWindowView.swift in Sources */,
 				B551BD3723FADAE8B2152CA4 /* MenuBarView.swift in Sources */,
@@ -390,6 +406,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/SwiftVibe.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -474,6 +491,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/SwiftVibe.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;

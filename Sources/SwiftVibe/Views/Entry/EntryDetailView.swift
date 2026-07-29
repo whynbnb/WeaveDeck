@@ -30,6 +30,7 @@ private struct EntryDetailContent: View {
     @State private var nodeGitInfo: GitRepoInfo?
     @State private var isLoadingNodeGit = false
     @State private var rootGitInfo: GitRepoInfo?
+    @State private var showCreateRemote = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -154,7 +155,23 @@ private struct EntryDetailContent: View {
                         }
                     }
                 }
+
+                if store.hasGitHosts {
+                    Button {
+                        showCreateRemote = true
+                    } label: {
+                        Image(systemName: "cylinder.split.1x2")
+                            .frame(width: 28, height: 28)
+                    }
+                    .buttonStyle(.borderless)
+                    .help(store.localization.text("action.create.remote"))
+                    .disabled(entry.path.isEmpty)
+                }
             }
+        }
+        .sheet(isPresented: $showCreateRemote) {
+            CreateRemoteRepoView(entry: entry)
+                .environmentObject(store)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

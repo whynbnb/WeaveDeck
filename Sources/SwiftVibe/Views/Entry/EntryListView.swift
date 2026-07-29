@@ -3,6 +3,7 @@ import SwiftUI
 struct EntryListView: View {
     @EnvironmentObject private var store: AppStore
     @Binding var editor: EntryEditorPresentation?
+    @State private var createRemoteFor: PathEntry?
 
     @ViewBuilder
     private func editorMenuButtons(for entry: PathEntry) -> some View {
@@ -54,6 +55,12 @@ struct EntryListView: View {
                                 Button(store.localization.text("action.open.finder")) {
                                     store.openInFinder(entry)
                                 }
+                                if store.hasGitHosts {
+                                    Divider()
+                                    Button(store.localization.text("action.create.remote")) {
+                                        createRemoteFor = entry
+                                    }
+                                }
                                 Divider()
                                 Button(store.localization.text("action.edit")) {
                                     editor = .edit(entry)
@@ -68,6 +75,10 @@ struct EntryListView: View {
                     .padding(.vertical, 6)
                 }
             }
+        }
+        .sheet(item: $createRemoteFor) { entry in
+            CreateRemoteRepoView(entry: entry)
+                .environmentObject(store)
         }
     }
 }

@@ -189,6 +189,18 @@ final class AppStore: ObservableObject {
         data.settings.editors.filter(\.exists)
     }
 
+    var defaultGitHost: GitHost? {
+        if let id = data.settings.defaultGitHostID,
+           let host = data.settings.gitHosts.first(where: { $0.id == id }) {
+            return host
+        }
+        return data.settings.gitHosts.first
+    }
+
+    var hasGitHosts: Bool {
+        !data.settings.gitHosts.isEmpty
+    }
+
     func setSearchText(_ text: String) {
         searchText = text
     }
@@ -807,6 +819,133 @@ final class AppStore: ObservableObject {
     func setDefaultEditor(_ id: UUID?) {
         mutate { data in
             data.settings.defaultEditorID = id
+        }
+    }
+
+    // MARK: - Git hosts (Gitea / Forgejo)
+
+    func addGitHost(_ host: GitHost, token: String) {
+        mutate { data in
+            var item = host
+            item.baseURL = GitHost.normalizeBaseURL(item.baseURL)
+            if data.settings.gitHosts.isEmpty {
+                item.isDefault = true
+                data.settings.defaultGitHostID = item.id
+            }
+            data.settings.gitHosts.append(item)
+            if item.isDefault {
+                data.settings.defaultGitHostID = item.id
+                for i in data.settings.gitHosts.indices {
+                    data.settings.gitHosts[i].isDefault = data.settings.gitHosts[i].id == item.id
+                }
+            }
+        }
+        if !token.isEmpty {
+            _ = KeychainStore.saveToken(token, hostID: host.id)
+        }
+    }
+
+    func updateGitHost(_ host: GitHost, token: String?) {
+        mutate { data in
+            guard let idx = data.settings.gitHosts.firstIndex(where: { $0.id == host.id }) else { return }
+            var item = host
+            item.baseURL = GitHost.normalizeBaseURL(item.baseURL)
+            data.settings.gitHosts[idx] = item
+            if item.isDefault {
+                data.settings.defaultGitHostID = item.id
+                for i in data.settings.gitHosts.indices {
+                    data.settings.gitHosts[i].isDefault = data.settings.gitHosts[i].id == item.id
+                }
+            }
+        }
+        if let token {
+            if token.isEmpty {
+                KeychainStore.deleteToken(hostID: host.id)
+            } else {
+                _ = KeychainStore.saveToken(token, hostID: host.id)
+            }
+        }
+    }
+
+    func removeGitHost(_ id: UUID) {
+        KeychainStore.deleteToken(hostID: id)
+        mutate { data in
+            data.settings.gitHosts.removeAll { $0.id == id }
+            if data.settings.defaultGitHostID == id {
+                data.settings.defaultGitHostID = data.settings.gitHosts.first?.id
+                if let first = data.settings.gitHosts.first {
+                    for i in data.settings.gitHosts.indices {
+                        data.settings.gitHosts[i].isDefault = data.settings.gitHosts[i].id == first.id
+                    }
+                }
+            }
+        }
+    }
+
+    func setDefaultGitHost(_ id: UUID?) {
+        mutate { data in
+            data.settings.defaultGitHostID = id
+            for i in data.settings.gitHosts.indices {
+                data.settings.gitHosts[i].isDefault = data.settings.gitHosts[i].id == id
+            }
+        }
+    }
+
+    func token(for hostID: UUID) -> String? {
+        KeychainStore.loadToken(hostID: hostID)
+    }
+
+    func testGitHost(_ host: GitHost, token: String) async -> Result<String, Error> {
+        do {
+            let user = try await GiteaClient.testConnection(host: host, token: token)
+            return .success(user.login)
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    /// Create remote repo on host and optionally wire local `origin`.
+    func createRemoteRepository(
+        for entry: PathEntry,
+        host: GitHost,
+        repoName: String,
+        owner: String?,
+        isPrivate: Bool,
+        setOrigin: Bool
+    ) {
+        guard let token = KeychainStore.loadToken(hostID: host.id), !token.isEmpty else {
+            showToast(localization.text("githost.error.token"))
+            return
+        }
+        let path = entry.path
+        let L = localization
+        Task {
+            do {
+                let created = try await GiteaClient.createRepository(
+                    host: host,
+                    token: token,
+                    name: repoName,
+                    owner: owner,
+                    isPrivate: isPrivate,
+                    description: entry.notes,
+                    autoInit: false
+                )
+                var remoteSet = false
+                if setOrigin, !path.isEmpty, !created.cloneURL.isEmpty {
+                    remoteSet = await Task.detached(priority: .utility) {
+                        _ = GitService.ensureRepository(at: path)
+                        return GitService.setOriginRemote(at: path, url: created.cloneURL)
+                    }.value
+                    refreshGitInfo(for: entry)
+                }
+                var msg = L.text("githost.created") + ": \(created.fullName)"
+                if setOrigin {
+                    msg += remoteSet ? " · origin" : " · origin?"
+                }
+                showToast(msg)
+            } catch {
+                showToast(error.localizedDescription)
+            }
         }
     }
 

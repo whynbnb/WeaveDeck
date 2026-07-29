@@ -132,6 +132,45 @@ final class LocalizationStore: ObservableObject {
             "settings.general": ["en": "General", "zh-Hans": "通用"],
             "settings.appearance": ["en": "Appearance", "zh-Hans": "外观"],
             "settings.tab.launchers": ["en": "Launch", "zh-Hans": "启动"],
+            "settings.tab.git": ["en": "Git Hosts", "zh-Hans": "Git 主机"],
+            "settings.githosts": ["en": "Gitea / Forgejo", "zh-Hans": "Gitea / Forgejo"],
+            "settings.githost.hint": [
+                "en": "Add local or remote Gitea/Forgejo via base URL + access token. Tokens are stored in Keychain.",
+                "zh-Hans": "通过 Base URL + Access Token 添加本地或远端 Gitea/Forgejo。Token 保存在钥匙串。"
+            ],
+            "settings.githost.empty": [
+                "en": "No Git hosts yet.",
+                "zh-Hans": "还没有 Git 主机。"
+            ],
+            "action.add.githost": ["en": "Add Git Host", "zh-Hans": "添加 Git 主机"],
+            "dialog.add.githost": ["en": "Add Git Host", "zh-Hans": "添加 Git 主机"],
+            "dialog.edit.githost": ["en": "Edit Git Host", "zh-Hans": "编辑 Git 主机"],
+            "githost.kind": ["en": "Type", "zh-Hans": "类型"],
+            "githost.baseurl": ["en": "Base URL", "zh-Hans": "Base URL"],
+            "githost.token": ["en": "Access Token", "zh-Hans": "Access Token"],
+            "githost.token.keep": [
+                "en": "Leave blank to keep existing token",
+                "zh-Hans": "留空则保留原 Token"
+            ],
+            "githost.owner": ["en": "Default owner (user/org)", "zh-Hans": "默认所有者（用户/组织）"],
+            "githost.owner.hint": [
+                "en": "Empty = token user. Org login for organization repos.",
+                "zh-Hans": "留空=Token 用户。填写组织名则在该组织下建库。"
+            ],
+            "githost.test": ["en": "Test Connection", "zh-Hans": "测试连接"],
+            "githost.test.ok": ["en": "Connected as", "zh-Hans": "已连接，用户"],
+            "githost.no.token": ["en": "No token", "zh-Hans": "无 Token"],
+            "githost.error.token": [
+                "en": "Access token missing — add it in Settings → Git Hosts",
+                "zh-Hans": "缺少 Access Token — 请在 设置 → Git 主机 中添加"
+            ],
+            "githost.created": ["en": "Created repository", "zh-Hans": "已创建仓库"],
+            "action.create.remote": ["en": "Create Remote Repo", "zh-Hans": "创建远程仓库"],
+            "dialog.create.remote": ["en": "Create Remote Repository", "zh-Hans": "创建远程仓库"],
+            "githost.repo.name": ["en": "Repository name", "zh-Hans": "仓库名"],
+            "githost.private": ["en": "Private", "zh-Hans": "私有"],
+            "githost.set.origin": ["en": "Set local git origin", "zh-Hans": "设置本地 origin"],
+            "githost.host": ["en": "Host", "zh-Hans": "主机"],
             "settings.terminals": ["en": "Terminals", "zh-Hans": "终端"],
             "settings.editors": ["en": "Editors", "zh-Hans": "编辑器"],
             "settings.editors.hint": [

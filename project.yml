@@ -36,10 +36,13 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.swiftvibe.app
         INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/SwiftVibe.entitlements
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_PREVIEWS: YES
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited)"
+    entitlements:
+      path: App/SwiftVibe.entitlements
     info:
       path: App/Info.plist
       properties:
@@ -55,3 +58,13 @@ targets:
         # Keep Dock + menu bar icon (not agent-only).
         LSUIElement: false
         NSAppleEventsUsageDescription: SwiftVibe needs Apple Events to open projects in Terminal and iTerm.
+        # Allow http://localhost and LAN for local Gitea/Forgejo.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSExceptionDomains:
+            localhost:
+              NSExceptionAllowsInsecureHTTPLoads: true
+              NSIncludesSubdomains: true
+            127.0.0.1:
+              NSExceptionAllowsInsecureHTTPLoads: true
+

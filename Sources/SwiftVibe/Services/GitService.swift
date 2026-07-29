@@ -28,6 +28,30 @@ enum GitService {
         return "\(lines.count) changes"
     }
 
+    /// `git init` if needed (no-op when already a repo).
+    @discardableResult
+    static func ensureRepository(at path: String) -> Bool {
+        if isRepository(at: path) { return true }
+        return run(arguments: ["-C", path, "init"], timeout: 5) != nil
+            || runExitOK(arguments: ["-C", path, "init"], timeout: 5)
+    }
+
+    /// Set or add origin remote URL.
+    @discardableResult
+    static func setOriginRemote(at path: String, url: String) -> Bool {
+        guard isRepository(at: path) else { return false }
+        if run(arguments: ["-C", path, "remote", "get-url", "origin"], timeout: 2) != nil {
+            return runExitOK(
+                arguments: ["-C", path, "remote", "set-url", "origin", url],
+                timeout: 3
+            )
+        }
+        return runExitOK(
+            arguments: ["-C", path, "remote", "add", "origin", url],
+            timeout: 3
+        )
+    }
+
     /// Full snapshot for a path. Safe to call off main thread.
     static func inspect(at path: String) -> GitRepoInfo {
         guard isRepository(at: path) else {
@@ -91,5 +115,27 @@ enum GitService {
         guard process.terminationStatus == 0 else { return nil }
         let data = stdout.fileHandleForReading.readDataToEndOfFile()
         return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func runExitOK(arguments: [String], timeout: TimeInterval) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+        } catch {
+            return false
+        }
+        let deadline = Date().addingTimeInterval(timeout)
+        while process.isRunning && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+        if process.isRunning {
+            process.terminate()
+            return false
+        }
+        return process.terminationStatus == 0
     }
 }

@@ -1,0 +1,93 @@
+import SwiftUI
+
+struct CreateRemoteRepoView: View {
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.dismiss) private var dismiss
+
+    let entry: PathEntry
+
+    @State private var hostID: UUID?
+    @State private var repoName: String = ""
+    @State private var owner: String = ""
+    @State private var isPrivate = true
+    @State private var setOrigin = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(store.localization.text("dialog.create.remote"))
+                .font(.title3.weight(.semibold))
+
+            Text(entry.name)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            if store.data.settings.gitHosts.isEmpty {
+                Text(store.localization.text("settings.githost.empty"))
+                    .foregroundStyle(.secondary)
+            } else {
+                Picker(store.localization.text("githost.host"), selection: $hostID) {
+                    ForEach(store.data.settings.gitHosts) { host in
+                        Text("\(host.name) (\(host.kind.displayName))").tag(Optional(host.id))
+                    }
+                }
+
+                TextField(store.localization.text("githost.repo.name"), text: $repoName)
+                    .textFieldStyle(.roundedBorder)
+
+                TextField(store.localization.text("githost.owner"), text: $owner)
+                    .textFieldStyle(.roundedBorder)
+                Text(store.localization.text("githost.owner.hint"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Toggle(store.localization.text("githost.private"), isOn: $isPrivate)
+                Toggle(store.localization.text("githost.set.origin"), isOn: $setOrigin)
+            }
+
+            HStack {
+                Spacer()
+                Button(store.localization.text("action.cancel")) { dismiss() }
+                Button(store.localization.text("action.create.remote")) {
+                    create()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(selectedHost == nil || repoName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(24)
+        .frame(width: 440)
+        .onAppear {
+            repoName = GiteaClient.sanitizeRepoName(entry.name)
+            if hostID == nil {
+                hostID = store.defaultGitHost?.id ?? store.data.settings.gitHosts.first?.id
+            }
+            if let host = selectedHost {
+                owner = host.defaultOwner
+            }
+        }
+        .onChange(of: hostID) { newID in
+            if let host = store.data.settings.gitHosts.first(where: { $0.id == newID }) {
+                owner = host.defaultOwner
+            }
+        }
+    }
+
+    private var selectedHost: GitHost? {
+        guard let hostID else { return nil }
+        return store.data.settings.gitHosts.first { $0.id == hostID }
+    }
+
+    private func create() {
+        guard let host = selectedHost else { return }
+        let ownerValue = owner.trimmingCharacters(in: .whitespacesAndNewlines)
+        store.createRemoteRepository(
+            for: entry,
+            host: host,
+            repoName: repoName,
+            owner: ownerValue.isEmpty ? nil : ownerValue,
+            isPrivate: isPrivate,
+            setOrigin: setOrigin
+        )
+        dismiss()
+    }
+}

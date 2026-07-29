@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 private enum SettingsTab: Hashable {
     case appearance
     case launchers
+    case git
     case counts
 }
 
@@ -13,9 +14,10 @@ struct SettingsView: View {
     @State private var tab: SettingsTab = .appearance
     @State private var showAddTerminal = false
     @State private var showAddEditor = false
+    @State private var gitHostEditor: GitHostEditorPresentation?
 
-    private let defaultWidth: CGFloat = 520
-    private let defaultHeight: CGFloat = 560
+    private let defaultWidth: CGFloat = 540
+    private let defaultHeight: CGFloat = 580
 
     var body: some View {
         TabView(selection: $tab) {
@@ -36,6 +38,15 @@ struct SettingsView: View {
                     )
                 }
                 .tag(SettingsTab.launchers)
+
+            gitHostsTab
+                .tabItem {
+                    Label(
+                        store.localization.text("settings.tab.git"),
+                        systemImage: "server.rack"
+                    )
+                }
+                .tag(SettingsTab.git)
 
             countsTab
                 .tabItem {
@@ -61,6 +72,10 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showAddEditor) {
             AddEditorView()
+                .environmentObject(store)
+        }
+        .sheet(item: $gitHostEditor) { presentation in
+            GitHostEditorView(presentation: presentation)
                 .environmentObject(store)
         }
     }
@@ -284,6 +299,37 @@ struct SettingsView: View {
         .formStyle(.grouped)
     }
 
+    private var gitHostsTab: some View {
+        Form {
+            Section {
+                Text(store.localization.text("settings.githost.hint"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if store.data.settings.gitHosts.isEmpty {
+                    Text(store.localization.text("settings.githost.empty"))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(store.data.settings.gitHosts) { host in
+                        gitHostRow(host)
+                    }
+                }
+
+                Button {
+                    gitHostEditor = .add
+                } label: {
+                    Label(
+                        store.localization.text("action.add.githost"),
+                        systemImage: "plus"
+                    )
+                }
+            } header: {
+                Text(store.localization.text("settings.githosts"))
+            }
+        }
+        .formStyle(.grouped)
+    }
+
     private var countsTab: some View {
         Form {
             Section {
@@ -374,6 +420,63 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.borderless)
             }
+        }
+    }
+
+    private func gitHostRow(_ host: GitHost) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(host.name)
+                    Text(host.kind.displayName)
+                        .font(.caption2)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(Color.secondary.opacity(0.12))
+                        .clipShape(Capsule())
+                    if store.data.settings.defaultGitHostID == host.id {
+                        Text(store.localization.text("badge.default"))
+                            .font(.caption2)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Color.accentColor.opacity(0.15))
+                            .clipShape(Capsule())
+                    }
+                    if store.token(for: host.id) == nil {
+                        Text(store.localization.text("githost.no.token"))
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                    }
+                }
+                Text(host.baseURL)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                if !host.defaultOwner.isEmpty {
+                    Text("\(store.localization.text("githost.owner")): \(host.defaultOwner)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            if store.data.settings.defaultGitHostID != host.id {
+                Button(store.localization.text("action.set.default")) {
+                    store.setDefaultGitHost(host.id)
+                }
+                .controlSize(.small)
+            }
+            Button {
+                gitHostEditor = .edit(host)
+            } label: {
+                Image(systemName: "pencil")
+            }
+            .buttonStyle(.borderless)
+            Button(role: .destructive) {
+                store.removeGitHost(host.id)
+            } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(.borderless)
         }
     }
 
@@ -622,6 +725,158 @@ struct AddEditorView: View {
             if name.isEmpty {
                 name = url.deletingPathExtension().lastPathComponent
             }
+        }
+    }
+}
+
+// MARK: - Git host editor
+
+enum GitHostEditorPresentation: Identifiable, Equatable {
+    case add
+    case edit(GitHost)
+
+    var id: String {
+        switch self {
+        case .add: return "add"
+        case .edit(let h): return h.id.uuidString
+        }
+    }
+}
+
+struct GitHostEditorView: View {
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.dismiss) private var dismiss
+
+    let presentation: GitHostEditorPresentation
+
+    @State private var name = ""
+    @State private var baseURL = "http://127.0.0.1:3000"
+    @State private var kind: GitHostKind = .gitea
+    @State private var owner = ""
+    @State private var token = ""
+    @State private var testMessage: String?
+    @State private var isTesting = false
+
+    private var isEditing: Bool {
+        if case .edit = presentation { return true }
+        return false
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(
+                store.localization.text(isEditing ? "dialog.edit.githost" : "dialog.add.githost")
+            )
+            .font(.title3.weight(.semibold))
+
+            TextField(store.localization.text("field.name"), text: $name)
+                .textFieldStyle(.roundedBorder)
+
+            Picker(store.localization.text("githost.kind"), selection: $kind) {
+                ForEach(GitHostKind.allCases) { k in
+                    Text(k.displayName).tag(k)
+                }
+            }
+
+            TextField(store.localization.text("githost.baseurl"), text: $baseURL)
+                .textFieldStyle(.roundedBorder)
+
+            SecureField(store.localization.text("githost.token"), text: $token)
+                .textFieldStyle(.roundedBorder)
+            if isEditing {
+                Text(store.localization.text("githost.token.keep"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            TextField(store.localization.text("githost.owner"), text: $owner)
+                .textFieldStyle(.roundedBorder)
+            Text(store.localization.text("githost.owner.hint"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            if let testMessage {
+                Text(testMessage)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack {
+                Button {
+                    Task { await runTest() }
+                } label: {
+                    if isTesting {
+                        ProgressView().controlSize(.small)
+                    }
+                    Text(store.localization.text("githost.test"))
+                }
+                .disabled(isTesting || baseURL.isEmpty || effectiveToken.isEmpty)
+
+                Spacer()
+                Button(store.localization.text("action.cancel")) { dismiss() }
+                Button(store.localization.text("action.save")) {
+                    save()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(name.isEmpty || baseURL.isEmpty || (!isEditing && token.isEmpty))
+            }
+        }
+        .padding(24)
+        .frame(width: 460)
+        .onAppear(perform: load)
+    }
+
+    private var effectiveToken: String {
+        if !token.isEmpty { return token }
+        if case .edit(let host) = presentation {
+            return store.token(for: host.id) ?? ""
+        }
+        return ""
+    }
+
+    private func load() {
+        if case .edit(let host) = presentation {
+            name = host.name
+            baseURL = host.baseURL
+            kind = host.kind
+            owner = host.defaultOwner
+            token = ""
+        }
+    }
+
+    private func save() {
+        switch presentation {
+        case .add:
+            let host = GitHost(
+                name: name,
+                baseURL: baseURL,
+                kind: kind,
+                defaultOwner: owner,
+                isDefault: store.data.settings.gitHosts.isEmpty
+            )
+            store.addGitHost(host, token: token)
+        case .edit(let existing):
+            var host = existing
+            host.name = name
+            host.baseURL = baseURL
+            host.kind = kind
+            host.defaultOwner = owner
+            store.updateGitHost(host, token: token.isEmpty ? nil : token)
+        }
+        dismiss()
+    }
+
+    private func runTest() async {
+        isTesting = true
+        testMessage = nil
+        let host = GitHost(name: name.isEmpty ? "test" : name, baseURL: baseURL, kind: kind)
+        let result = await store.testGitHost(host, token: effectiveToken)
+        isTesting = false
+        switch result {
+        case .success(let login):
+            testMessage = "\(store.localization.text("githost.test.ok")) \(login)"
+        case .failure(let error):
+            testMessage = error.localizedDescription
         }
     }
 }
