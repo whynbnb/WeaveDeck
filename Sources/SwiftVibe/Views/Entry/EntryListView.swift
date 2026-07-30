@@ -164,16 +164,31 @@ private struct EntryRow: View {
                         .font(.body.weight(.medium))
                         .lineLimit(1)
                         .truncationMode(.tail)
+                        .layoutPriority(1)
 
                     KindTag(kind: entry.kind, L: store.localization)
+                        .layoutPriority(0.5)
 
-                    ForEach(entry.tags.prefix(2), id: \.self) { tag in
-                        Text(tag)
-                            .font(.caption2)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(Color.secondary.opacity(0.08))
-                            .clipShape(Capsule())
+                    if !entry.tags.isEmpty {
+                        // Tags degrade gracefully when space is tight: show up
+                        // to 2, then 1, then none. Full tags remain in the detail
+                        // view regardless. fixedSize prevents them from
+                        // compressing — they either render fully or are omitted.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 4) {
+                                ForEach(entry.tags.prefix(2), id: \.self) { tag in
+                                    InlineTag(text: tag)
+                                }
+                            }
+                            HStack(spacing: 4) {
+                                ForEach(entry.tags.prefix(1), id: \.self) { tag in
+                                    InlineTag(text: tag)
+                                }
+                            }
+                            Color.clear.frame(width: 0, height: 0)
+                        }
+                        .fixedSize()
+                        .layoutPriority(0)
                     }
                 }
 
@@ -225,15 +240,38 @@ struct KindTag: View {
     let kind: PathKind
     @ObservedObject var L: LocalizationStore
 
+    private var color: Color { kind == .workspace ? .purple : .blue }
+
     var body: some View {
         Text(L.text(kind.displayKey))
-            .font(.caption2.weight(.medium))
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
-            .background(
-                (kind == .workspace ? Color.purple : Color.blue).opacity(0.12)
-            )
-            .clipShape(Capsule())
+            .background(color, in: Capsule())
+    }
+}
+
+/// Compact inline tag for list rows. Outlined capsule (no fill) so it stays
+/// legible over any row background, including the accent-tinted selected row:
+/// `.secondary` is a system semantic color that macOS automatically inverts
+/// to a light tint inside a selected List row, keeping both text and border
+/// visible against the blue highlight.
+struct InlineTag: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
             .fixedSize()
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .overlay(
+                Capsule().strokeBorder(Color.secondary.opacity(0.45), lineWidth: 0.8)
+            )
     }
 }
