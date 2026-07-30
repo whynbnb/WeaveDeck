@@ -41,6 +41,25 @@ final class AppStore: ObservableObject {
     }
 
     /// Local git snapshot + optional Gitea/Forgejo API status (in-memory only).
+    /// One host-matching remote (e.g. a `gitea` remote pointing at a Gitea host).
+    /// A repo can have multiple — each tracks its own API status and push target.
+    struct HostLink: Equatable, Identifiable {
+        var id: String { "\(hostID.uuidString)-\(remoteName)" }
+        var hostID: UUID
+        var remoteName: String
+        var remoteURL: String
+        var owner: String?
+        var repo: String?
+        var apiFullName: String?
+        var apiPrivate: Bool?
+        var apiEmpty: Bool?
+        var apiDefaultBranch: String?
+        var apiHTMLURL: String?
+        var apiError: String?
+        var lastAPISync: Date?
+        var isSyncing: Bool = false
+    }
+
     struct GitInfo: Equatable {
         var isRepository: Bool = false
         var branch: String?
@@ -49,19 +68,8 @@ final class AppStore: ObservableObject {
         var lastCommit: String?
         var dirtyCount: Int?
         var provider: GitRemoteProvider = .none
-        var remoteOwner: String?
-        var remoteRepo: String?
-        var matchedHostID: UUID?
-        var hostRemoteName: String?
-        var hostRemoteURL: String?
-        var apiFullName: String?
-        var apiPrivate: Bool?
-        var apiEmpty: Bool?
-        var apiDefaultBranch: String?
-        var apiHTMLURL: String?
-        var apiError: String?
+        var hostLinks: [HostLink] = []
         var lastLocalSync: Date?
-        var lastAPISync: Date?
         var isSyncing: Bool = false
     }
 
@@ -1116,13 +1124,13 @@ final class AppStore: ObservableObject {
         }
     }
 
-    /// Push an already-linked entry to its Gitea/Forgejo remote.
+    /// Push an already-linked entry to a specific Gitea/Forgejo remote.
     /// Uses the existing host-matching remote name + URL; auth via
     /// `http.extraHeader` (same `Authorization: token` scheme as the API),
     /// leaving the configured remote URL clean.
-    func pushToRemote(for entry: PathEntry) {
+    func pushToRemote(for entry: PathEntry, hostID: UUID) {
         guard let info = gitInfoCache[entry.id],
-              let hostID = info.matchedHostID,
+              let link = info.hostLinks.first(where: { $0.hostID == hostID }),
               let host = data.settings.gitHosts.first(where: { $0.id == hostID })
         else {
             showToast(localization.text("githost.push.no.link"))
@@ -1134,8 +1142,8 @@ final class AppStore: ObservableObject {
         }
         let path = entry.path
         let L = localization
-        let remoteName = info.hostRemoteName ?? "gitea"
-        let remoteURL = info.hostRemoteURL ?? ""
+        let remoteName = link.remoteName
+        let remoteURL = link.remoteURL
         guard !path.isEmpty, !remoteURL.isEmpty else {
             showToast(localization.text("githost.push.no.remote"))
             return
@@ -1261,10 +1269,9 @@ final class AppStore: ObservableObject {
         let path = entry.path
         let id = entry.id
         let hosts = data.settings.gitHosts
-        // Capture cached API-side fields so a local-only refresh doesn't wipe
-        // the Gitea/Forgejo status that was fetched during create/push/sync.
-        let cachedAPI = gitInfoCache[id]
-        var pending = cachedAPI ?? GitInfo()
+        // Capture cached host links so a local-only refresh preserves API status.
+        let cachedLinks = gitInfoCache[id]?.hostLinks ?? []
+        var pending = gitInfoCache[id] ?? GitInfo()
         pending.isSyncing = true
         gitInfoCache[id] = pending
 
@@ -1283,24 +1290,11 @@ final class AppStore: ObservableObject {
                 lastLocalSync: Date(),
                 isSyncing: includeAPI
             )
-            // Preserve API-side fields across a local-only refresh so the card
-            // keeps showing the linked Gitea repo (name/visibility/web URL).
-            info.apiFullName = cachedAPI?.apiFullName
-            info.apiPrivate = cachedAPI?.apiPrivate
-            info.apiEmpty = cachedAPI?.apiEmpty
-            info.apiDefaultBranch = cachedAPI?.apiDefaultBranch
-            info.apiHTMLURL = cachedAPI?.apiHTMLURL
-            info.apiError = cachedAPI?.apiError
-            info.lastAPISync = cachedAPI?.lastAPISync
 
+            // Provider badge from origin (GitHub vs Gitea/Forgejo vs other).
             if let parsed = GitService.parseRemoteURL(local.remote) {
-                info.remoteOwner = parsed.owner
-                info.remoteRepo = parsed.repo
                 if let matched = GitService.matchGitHost(remoteURL: local.remote, hosts: hosts) {
-                    info.matchedHostID = matched.id
                     info.provider = matched.kind == .forgejo ? .forgejo : .gitea
-                    info.hostRemoteName = "origin"
-                    info.hostRemoteURL = local.remote
                 } else {
                     info.provider = parsed.provider
                 }
@@ -1308,26 +1302,39 @@ final class AppStore: ObservableObject {
                 info.provider = .none
             }
 
-            // `inspect` only reads `origin`; many Gitea repos use a `gitea`/`forgejo`
-            // remote instead. Scan all remotes so the card detects the link and the
-            // push action can reuse the existing remote (no needless recreate).
-            if info.matchedHostID == nil, local.isRepository {
+            // Scan ALL remotes — each host-matching one becomes a HostLink so
+            // the card shows per-remote status and push targets them independently.
+            if local.isRepository {
+                var links: [HostLink] = []
                 for remote in GitService.allRemotes(at: path) {
-                    if let matched = GitService.matchGitHost(remoteURL: remote.url, hosts: hosts) {
-                        if let parsed = GitService.parseRemoteURL(remote.url) {
-                            info.remoteOwner = parsed.owner
-                            info.remoteRepo = parsed.repo
-                        }
-                        info.matchedHostID = matched.id
-                        info.provider = matched.kind == .forgejo ? .forgejo : .gitea
-                        info.hostRemoteName = remote.name
-                        info.hostRemoteURL = remote.url
-                        // Surface the host remote URL when origin is absent.
-                        if info.remote == nil || info.remote?.isEmpty == true {
-                            info.remote = remote.url
-                        }
-                        break
+                    guard let matched = GitService.matchGitHost(remoteURL: remote.url, hosts: hosts)
+                    else { continue }
+                    let parsed = GitService.parseRemoteURL(remote.url)
+                    var link = HostLink(
+                        hostID: matched.id,
+                        remoteName: remote.name,
+                        remoteURL: remote.url,
+                        owner: parsed?.owner,
+                        repo: parsed?.repo
+                    )
+                    // Preserve cached API status for this host across local refreshes.
+                    if let cached = cachedLinks.first(where: { $0.hostID == matched.id }) {
+                        link.apiFullName = cached.apiFullName
+                        link.apiPrivate = cached.apiPrivate
+                        link.apiEmpty = cached.apiEmpty
+                        link.apiDefaultBranch = cached.apiDefaultBranch
+                        link.apiHTMLURL = cached.apiHTMLURL
+                        link.apiError = cached.apiError
+                        link.lastAPISync = cached.lastAPISync
                     }
+                    links.append(link)
+                }
+                info.hostLinks = links
+                // Surface the first host remote URL when origin is absent.
+                if (info.remote == nil || info.remote?.isEmpty == true),
+                   let firstLink = links.first
+                {
+                    info.remote = firstLink.remoteURL
                 }
             }
 
@@ -1362,53 +1369,73 @@ final class AppStore: ObservableObject {
         }
     }
 
-    /// Gitea/Forgejo only: fetch remote repo metadata via API.
+    /// Gitea/Forgejo: fetch remote repo metadata via API for every host link.
     func syncRemoteAPIStatus(entryID: UUID) async {
-        guard var info = gitInfoCache[entryID] else { return }
-        guard let hostID = info.matchedHostID,
-              let host = data.settings.gitHosts.first(where: { $0.id == hostID }),
-              let owner = info.remoteOwner,
-              let repo = info.remoteRepo
-        else {
-            info.isSyncing = false
-            if info.provider == .github {
-                info.apiError = nil
-            } else if info.remote != nil, info.matchedHostID == nil {
-                info.apiError = localization.text("git.api.no.host")
+        guard let info = gitInfoCache[entryID] else { return }
+        let links = info.hostLinks
+        guard !links.isEmpty else {
+            if var info = gitInfoCache[entryID] { info.isSyncing = false; gitInfoCache[entryID] = info }
+            return
+        }
+
+        for link in links {
+            guard let host = data.settings.gitHosts.first(where: { $0.id == link.hostID })
+            else { continue }
+
+            // Mark this link as syncing.
+            if var cur = gitInfoCache[entryID],
+               let idx = cur.hostLinks.firstIndex(where: { $0.id == link.id })
+            {
+                cur.hostLinks[idx].isSyncing = true
+                gitInfoCache[entryID] = cur
             }
-            gitInfoCache[entryID] = info
-            return
+
+            var fullName: String?
+            var privateRepo: Bool?
+            var empty: Bool?
+            var defaultBranch: String?
+            var htmlURL: String?
+            var apiError: String?
+
+            if let owner = link.owner, !owner.isEmpty,
+               let repo = link.repo, !repo.isEmpty,
+               let token = KeychainStore.loadToken(hostID: host.id), !token.isEmpty
+            {
+                do {
+                    let remote = try await GiteaClient.getRepository(
+                        host: host, token: token, owner: owner, repo: repo
+                    )
+                    fullName = remote.fullName
+                    privateRepo = remote.privateRepo
+                    empty = remote.empty
+                    defaultBranch = remote.defaultBranch
+                    htmlURL = remote.htmlURL
+                } catch {
+                    apiError = error.localizedDescription
+                }
+            } else if link.owner == nil || link.repo == nil {
+                apiError = localization.text("git.api.no.host")
+            } else {
+                apiError = localization.text("githost.error.token")
+            }
+
+            // Write back this link's result.
+            if var cur = gitInfoCache[entryID],
+               let idx = cur.hostLinks.firstIndex(where: { $0.id == link.id })
+            {
+                cur.hostLinks[idx].apiFullName = fullName
+                cur.hostLinks[idx].apiPrivate = privateRepo
+                cur.hostLinks[idx].apiEmpty = empty
+                cur.hostLinks[idx].apiDefaultBranch = defaultBranch
+                cur.hostLinks[idx].apiHTMLURL = htmlURL
+                cur.hostLinks[idx].apiError = apiError
+                cur.hostLinks[idx].lastAPISync = Date()
+                cur.hostLinks[idx].isSyncing = false
+                gitInfoCache[entryID] = cur
+            }
         }
 
-        guard let token = KeychainStore.loadToken(hostID: hostID), !token.isEmpty else {
-            info.isSyncing = false
-            info.apiError = localization.text("githost.error.token")
-            gitInfoCache[entryID] = info
-            return
-        }
-
-        info.isSyncing = true
-        gitInfoCache[entryID] = info
-
-        do {
-            let remote = try await GiteaClient.getRepository(
-                host: host,
-                token: token,
-                owner: owner,
-                repo: repo
-            )
-            info.apiFullName = remote.fullName
-            info.apiPrivate = remote.privateRepo
-            info.apiEmpty = remote.empty
-            info.apiDefaultBranch = remote.defaultBranch
-            info.apiHTMLURL = remote.htmlURL
-            info.apiError = nil
-            info.lastAPISync = Date()
-        } catch {
-            info.apiError = error.localizedDescription
-        }
-        info.isSyncing = false
-        gitInfoCache[entryID] = info
+        if var cur = gitInfoCache[entryID] { cur.isSyncing = false; gitInfoCache[entryID] = cur }
     }
 
     func syncRemoteAPIStatus(for entry: PathEntry) {

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Flat tile board for local git status + Gitea/Forgejo API sync.
-/// GitHub (local origin) and Gitea/Forgejo (hosts) are parallel, not exclusive.
+/// A repo can have multiple host remotes — each is shown + pushed independently.
 struct GitManagementView: View {
     @EnvironmentObject private var store: AppStore
     @State private var createRemoteFor: PathEntry?
@@ -64,8 +64,8 @@ struct GitManagementView: View {
                                 onCreateRemote: {
                                     createRemoteFor = entry
                                 },
-                                onPushRemote: {
-                                    store.pushToRemote(for: entry)
+                                onPushRemote: { hostID in
+                                    store.pushToRemote(for: entry, hostID: hostID)
                                 },
                                 onOpenLibrary: {
                                     store.openInLibrary(entry.id)
@@ -141,7 +141,6 @@ struct GitManagementView: View {
     }
 
     private var visibleEntries: [PathEntry] {
-        // Base: only real git repos that opted into the Git page (workspaces default off).
         let base = store.gitPageEntries
         return base.filter { entry in
             let info = store.gitInfoCache[entry.id]
@@ -153,9 +152,7 @@ struct GitManagementView: View {
             case .github:
                 return info?.provider == .github
             case .gitea:
-                return info?.provider == .gitea
-                    || info?.provider == .forgejo
-                    || info?.matchedHostID != nil
+                return !(info?.hostLinks.isEmpty ?? true)
             case .noRemote:
                 return info?.remote == nil || info?.remote?.isEmpty == true
             }
@@ -171,7 +168,7 @@ private struct GitRepoCard: View {
     let onRefreshLocal: () -> Void
     let onSyncAPI: () -> Void
     let onCreateRemote: () -> Void
-    let onPushRemote: () -> Void
+    let onPushRemote: (UUID) -> Void
     let onOpenLibrary: () -> Void
     let onOpenRemoteWeb: (String) -> Void
 
@@ -179,47 +176,36 @@ private struct GitRepoCard: View {
         info?.isRepository == true || entry.isGitRepository
     }
 
-    /// GitHub origin and Gitea hosts can both apply to one path.
     private var badges: [String] {
         var keys: [String] = []
         if !isRepo {
             keys.append("git.provider.none")
         } else if let provider = info?.provider {
             switch provider {
-            case .github:
-                keys.append("git.provider.github")
-            case .gitea:
-                keys.append("git.provider.gitea")
-            case .forgejo:
-                keys.append("git.provider.forgejo")
-            case .other:
-                keys.append("git.provider.other")
-            case .none:
-                keys.append("git.provider.none")
+            case .github: keys.append("git.provider.github")
+            case .gitea: keys.append("git.provider.gitea")
+            case .forgejo: keys.append("git.provider.forgejo")
+            case .other: keys.append("git.provider.other")
+            case .none: keys.append("git.provider.none")
             }
         } else {
             keys.append("git.provider.none")
         }
-        // Parallel: show Gitea/Forgejo host availability even when origin is GitHub.
-        if store.hasGitHosts, info?.provider == .github || info?.matchedHostID == nil && isRepo {
-            if !keys.contains("git.provider.gitea") && !keys.contains("git.provider.forgejo") {
-                // Indicate hosts are available for create/sync, not exclusive with GitHub.
-                keys.append("git.provider.hosts")
-            }
-        }
         return keys
     }
 
-    private var canSyncAPI: Bool {
-        guard let info else { return false }
-        return info.matchedHostID != nil || info.provider == .gitea || info.provider == .forgejo
+    private var hasHostLinks: Bool {
+        !(info?.hostLinks.isEmpty ?? true)
     }
 
-    /// A host-matching remote (origin or gitea/forgejo) is already configured.
-    private var isLinkedToHost: Bool {
-        guard let info else { return false }
-        return info.matchedHostID != nil
-            && !(info.hostRemoteURL?.isEmpty ?? true)
+    /// Gitea/Forgejo hosts this repo doesn't yet have a remote for.
+    private var unlinkedHosts: [GitHost] {
+        let linkedIDs = Set(info?.hostLinks.map(\.hostID) ?? [])
+        return store.data.settings.gitHosts.filter { !linkedIDs.contains($0.id) }
+    }
+
+    private func hostName(for link: AppStore.HostLink) -> String {
+        store.data.settings.gitHosts.first { $0.id == link.hostID }?.name ?? "?"
     }
 
     var body: some View {
@@ -229,20 +215,14 @@ private struct GitRepoCard: View {
 
             Divider()
 
-            // Fixed middle band so short/tall content still lines up across the grid.
             VStack(alignment: .leading, spacing: 8) {
                 if !isRepo {
                     Text(store.localization.text("git.card.not.repo"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    if store.hasGitHosts {
-                        Text(store.localization.text("git.card.can.create"))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
                 } else {
                     localSection
-                    remoteHints
+                    remoteSection
                 }
                 Spacer(minLength: 0)
             }
@@ -317,7 +297,7 @@ private struct GitRepoCard: View {
     }
 
     @ViewBuilder
-    private var remoteHints: some View {
+    private var remoteSection: some View {
         if let info {
             if info.provider == .github {
                 Text(store.localization.text("git.card.github.manual"))
@@ -325,10 +305,13 @@ private struct GitRepoCard: View {
                     .foregroundStyle(.secondary)
                     .padding(.top, 2)
             }
-            if canSyncAPI || info.matchedHostID != nil || info.provider == .gitea || info.provider == .forgejo {
-                apiBlock(info)
+            // One block per host-matching remote — each independently synced/pushed.
+            ForEach(info.hostLinks) { link in
+                hostLinkBlock(link)
                     .padding(.top, 4)
-            } else if store.hasGitHosts {
+            }
+            // Hint when there are unlinked hosts available for create.
+            if !unlinkedHosts.isEmpty {
                 Text(store.localization.text("git.card.hosts.available"))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -338,36 +321,55 @@ private struct GitRepoCard: View {
     }
 
     @ViewBuilder
-    private func apiBlock(_ info: AppStore.GitInfo) -> some View {
+    private func hostLinkBlock(_ link: AppStore.HostLink) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(store.localization.text("git.card.api"))
-                .font(.caption.weight(.semibold))
-            if info.isSyncing {
+            HStack(spacing: 6) {
+                Text(hostName(for: link))
+                    .font(.caption.weight(.semibold))
+                Text("·")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text(link.remoteName)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                Button {
+                    onPushRemote(link.hostID)
+                } label: {
+                    Label(store.localization.text("git.action.push.remote"), systemImage: "arrow.up")
+                        .labelStyle(.iconOnly)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.mini)
+                .help(store.localization.text("git.action.push.remote"))
+            }
+
+            if link.isSyncing {
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.mini)
                     Text(store.localization.text("git.card.syncing"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-            } else if let err = info.apiError {
+            } else if let err = link.apiError {
                 Text(err)
                     .font(.caption)
                     .foregroundStyle(.orange)
                     .lineLimit(2)
-            } else if let full = info.apiFullName {
+            } else if let full = link.apiFullName {
                 row(store.localization.text("git.card.remote.name"), full)
-                if let branch = info.apiDefaultBranch {
+                if let branch = link.apiDefaultBranch {
                     row(store.localization.text("git.card.remote.branch"), branch)
                 }
-                let vis = (info.apiPrivate == true)
+                let vis = (link.apiPrivate == true)
                     ? store.localization.text("githost.private")
                     : store.localization.text("git.card.public")
                 row(store.localization.text("git.card.visibility"), vis)
-                if let html = info.apiHTMLURL, !html.isEmpty {
+                if let html = link.apiHTMLURL, !html.isEmpty {
                     Button(store.localization.text("git.action.open.web")) {
                         onOpenRemoteWeb(html)
                     }
-                    .controlSize(.small)
+                    .controlSize(.mini)
                 }
             } else {
                 Text(store.localization.text("git.card.api.idle"))
@@ -375,6 +377,11 @@ private struct GitRepoCard: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .padding(8)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.secondary.opacity(0.06))
+        )
     }
 
     private var actions: some View {
@@ -383,22 +390,16 @@ private struct GitRepoCard: View {
                 .controlSize(.small)
             Button(store.localization.text("git.action.refresh.local"), action: onRefreshLocal)
                 .controlSize(.small)
-            if canSyncAPI {
+            if hasHostLinks {
                 Button(store.localization.text("git.action.sync.one"), action: onSyncAPI)
                     .controlSize(.small)
             }
             Spacer(minLength: 4)
-            // Already linked → push (no re-create). Otherwise → create remote repo.
-            if store.hasGitHosts {
-                if isLinkedToHost {
-                    Button(store.localization.text("git.action.push.remote"), action: onPushRemote)
-                        .controlSize(.small)
-                        .buttonStyle(.borderedProminent)
-                } else {
-                    Button(store.localization.text("action.create.remote"), action: onCreateRemote)
-                        .controlSize(.small)
-                        .buttonStyle(.borderedProminent)
-                }
+            // Create only when there are Gitea/Forgejo hosts not yet linked.
+            if !unlinkedHosts.isEmpty {
+                Button(store.localization.text("action.create.remote"), action: onCreateRemote)
+                    .controlSize(.small)
+                    .buttonStyle(.borderedProminent)
             }
         }
     }
