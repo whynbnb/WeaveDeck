@@ -414,13 +414,24 @@ final class AppStore: ObservableObject {
     }
 
     func deleteEntry(_ id: UUID) {
+        var removedIDs: Set<UUID> = [id]
         mutate { data in
-            data.entries.removeAll { $0.id == id }
-            if data.selectedEntryID == id {
+            // Cascade: deleting a workspace also removes its nested sub-projects
+            // (project entries whose path lives under the workspace), otherwise
+            // they'd be orphaned as top-level leaves.
+            if let ws = data.entries.first(where: { $0.id == id }), ws.kind == .workspace {
+                let wsPath = (ws.path as NSString).expandingTildeInPath
+                for proj in data.entries where proj.kind == .project {
+                    let p = (proj.path as NSString).expandingTildeInPath
+                    if p.hasPrefix(wsPath + "/") { removedIDs.insert(proj.id) }
+                }
+            }
+            data.entries.removeAll { removedIDs.contains($0.id) }
+            if removedIDs.contains(data.selectedEntryID ?? UUID()) {
                 data.selectedEntryID = data.entries.first?.id
             }
         }
-        gitInfoCache[id] = nil
+        for rid in removedIDs { gitInfoCache[rid] = nil }
     }
 
     func openEntry(_ entry: PathEntry) {
