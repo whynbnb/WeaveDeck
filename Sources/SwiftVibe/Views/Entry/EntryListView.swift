@@ -53,10 +53,12 @@ struct EntryListView: View {
                             rowView(child.entry)
                         }
                     } label: {
-                        rowLabel(node.entry)
+                        // Modifiers live on the label itself so they don't bleed
+                        // onto the child rows (a group-level contextMenu would
+                        // override the children's own context menu).
+                        rowView(node.entry)
                     }
                     .tag(node.entry.id)
-                    .contextMenu { contextMenu(for: node.entry) }
                 } else {
                     rowView(node.entry)
                 }
@@ -98,10 +100,6 @@ struct EntryListView: View {
                 .tint(.accentColor)
             }
             .contextMenu { contextMenu(for: entry) }
-    }
-
-    private func rowLabel(_ entry: PathEntry) -> some View {
-        EntryRow(entry: entry, onOpen: { store.openEntry(entry) })
     }
 
     @ViewBuilder
