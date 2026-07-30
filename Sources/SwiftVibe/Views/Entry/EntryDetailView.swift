@@ -176,7 +176,6 @@ private struct EntryDetailContent: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.55))
     }
 
     private func splitHandle(totalHeight: CGFloat) -> some View {
@@ -368,13 +367,13 @@ private struct EntryDetailContent: View {
     }
 
     private func detailRow(_ title: String, _ value: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .frame(width: 88, alignment: .leading)
+                .frame(width: 92, alignment: .leading)
             Text(value)
-                .font(.system(size: 12))
+                .font(.callout)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

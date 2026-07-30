@@ -31,63 +31,7 @@ struct EntryListView: View {
                     message: store.localization.text("empty.entries")
                 )
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 2) {
-                        ForEach(store.filteredEntries) { entry in
-                            EntryRow(
-                                entry: entry,
-                                isSelected: store.data.selectedEntryID == entry.id
-                            ) {
-                                store.selectEntry(entry.id)
-                            } onOpen: {
-                                store.openEntry(entry)
-                            }
-                            .contextMenu {
-                                Button(store.localization.text("action.open.terminal")) {
-                                    store.openEntry(entry)
-                                }
-                                if store.isHerdrActive {
-                                    Button(store.localization.text("action.open.herdr")) {
-                                        store.openInHerdr(entry)
-                                    }
-                                }
-                                editorMenuButtons(for: entry)
-                                Button(store.localization.text("action.open.finder")) {
-                                    store.openInFinder(entry)
-                                }
-                                if store.hasGitHosts {
-                                    Divider()
-                                    Button(store.localization.text("action.create.remote")) {
-                                        createRemoteFor = entry
-                                    }
-                                }
-                                if entry.isGitRepository {
-                                    Button {
-                                        store.setIncludeInGitPage(
-                                            entryID: entry.id,
-                                            !entry.includeInGitPage
-                                        )
-                                    } label: {
-                                        Text(
-                                            entry.includeInGitPage
-                                                ? store.localization.text("action.hide.git.page")
-                                                : store.localization.text("action.show.git.page")
-                                        )
-                                    }
-                                }
-                                Divider()
-                                Button(store.localization.text("action.edit")) {
-                                    editor = .edit(entry)
-                                }
-                                Button(store.localization.text("action.delete"), role: .destructive) {
-                                    store.deleteEntry(entry.id)
-                                }
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-                }
+                entryList
             }
         }
         .sheet(item: $createRemoteFor) { entry in
@@ -95,131 +39,166 @@ struct EntryListView: View {
                 .environmentObject(store)
         }
     }
+
+    private var entryList: some View {
+        List(selection: Binding<UUID?>(
+            get: { store.data.selectedEntryID },
+            set: { store.selectEntry($0) }
+        )) {
+            ForEach(store.filteredEntries) { entry in
+                EntryRow(
+                    entry: entry,
+                    onOpen: { store.openEntry(entry) }
+                )
+                .tag(entry.id)
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    Button(role: .destructive) {
+                        store.deleteEntry(entry.id)
+                    } label: {
+                        Label(store.localization.text("action.delete"), systemImage: "trash")
+                    }
+                }
+                .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                    Button {
+                        store.openEntry(entry)
+                    } label: {
+                        Label(store.localization.text("action.open.terminal"), systemImage: "terminal")
+                    }
+                    .tint(.accentColor)
+                }
+                .contextMenu {
+                    Button(store.localization.text("action.open.terminal")) {
+                        store.openEntry(entry)
+                    }
+                    if store.isHerdrActive {
+                        Button(store.localization.text("action.open.herdr")) {
+                            store.openInHerdr(entry)
+                        }
+                    }
+                    editorMenuButtons(for: entry)
+                    Button(store.localization.text("action.open.finder")) {
+                        store.openInFinder(entry)
+                    }
+                    if store.hasGitHosts {
+                        Divider()
+                        Button(store.localization.text("action.create.remote")) {
+                            createRemoteFor = entry
+                        }
+                    }
+                    if entry.isGitRepository {
+                        Button {
+                            store.setIncludeInGitPage(
+                                entryID: entry.id,
+                                !entry.includeInGitPage
+                            )
+                        } label: {
+                            Text(
+                                entry.includeInGitPage
+                                    ? store.localization.text("action.hide.git.page")
+                                    : store.localization.text("action.show.git.page")
+                            )
+                        }
+                    }
+                    Divider()
+                    Button(store.localization.text("action.edit")) {
+                        editor = .edit(entry)
+                    }
+                    Button(store.localization.text("action.delete"), role: .destructive) {
+                        store.deleteEntry(entry.id)
+                    }
+                }
+            }
+        }
+        .listStyle(.inset)
+    }
 }
 
 private struct EntryRow: View {
     @EnvironmentObject private var store: AppStore
     let entry: PathEntry
-    let isSelected: Bool
-    let onSelect: () -> Void
     let onOpen: () -> Void
 
-    @State private var isHovered = false
-
     var body: some View {
-        Button(action: onSelect) {
-            HStack(alignment: .center, spacing: 10) {
-                Image(systemName: entry.kind.systemImage)
-                    .font(.body)
-                    .foregroundStyle(isSelected ? Color.white : Color.accentColor)
-                    .frame(width: 20, alignment: .center)
+        HStack(alignment: .center, spacing: 10) {
+            Image(systemName: entry.kind.systemImage)
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .frame(width: 18, alignment: .center)
 
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(entry.name)
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(isSelected ? Color.white : Color.primary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(entry.name)
+                        .font(.body.weight(.medium))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
 
-                        KindTag(kind: entry.kind, L: store.localization, selected: isSelected)
+                    KindTag(kind: entry.kind, L: store.localization)
 
-                        ForEach(entry.tags.prefix(2), id: \.self) { tag in
-                            Text(tag)
-                                .font(.caption2)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 1)
-                                .background(
-                                    isSelected
-                                        ? Color.white.opacity(0.22)
-                                        : Color.secondary.opacity(0.12)
-                                )
-                                .foregroundStyle(isSelected ? Color.white : Color.primary)
-                                .clipShape(Capsule())
-                        }
+                    ForEach(entry.tags.prefix(2), id: \.self) { tag in
+                        Text(tag)
+                            .font(.caption2)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Color.secondary.opacity(0.08))
+                            .clipShape(Capsule())
                     }
+                }
 
-                    Text(entry.path.isEmpty ? " " : entry.displayPath)
+                if !entry.path.isEmpty {
+                    Text(entry.displayPath)
                         .font(.caption)
-                        .foregroundStyle(
-                            entry.path.isEmpty
-                                ? Color.clear
-                                : (isSelected ? Color.white.opacity(0.85) : Color.secondary)
-                        )
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-                HStack(spacing: 2) {
-                    Image(systemName: "terminal")
-                        .foregroundStyle(isSelected ? Color.white : Color.secondary)
-                        .frame(width: 26, height: 28)
-                        .contentShape(Rectangle())
-                        .onTapGesture(perform: onOpen)
-                        .help(store.localization.text("action.open.terminal"))
-
-                    if store.isHerdrActive {
-                        Image(systemName: "rectangle.split.3x1")
-                            .foregroundStyle(isSelected ? Color.white : Color.secondary)
-                            .frame(width: 26, height: 28)
-                            .contentShape(Rectangle())
-                            .onTapGesture { store.openInHerdr(entry) }
-                            .help(store.localization.text("action.open.herdr"))
+            HStack(spacing: 0) {
+                actionButton("terminal", help: "action.open.terminal") {
+                    store.openEntry(entry)
+                }
+                if store.isHerdrActive {
+                    actionButton("rectangle.split.3x1", help: "action.open.herdr") {
+                        store.openInHerdr(entry)
                     }
-
-                    if !store.availableEditors.isEmpty {
-                        Image(systemName: "chevron.left.forwardslash.chevron.right")
-                            .foregroundStyle(isSelected ? Color.white : Color.secondary)
-                            .frame(width: 26, height: 28)
-                            .contentShape(Rectangle())
-                            .onTapGesture { store.openInEditor(entry) }
-                            .help(store.localization.text("action.open.editor"))
+                }
+                if !store.availableEditors.isEmpty {
+                    actionButton("chevron.left.forwardslash.chevron.right", help: "action.open.editor") {
+                        store.openInEditor(entry)
                     }
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(rowBackground)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .simultaneousGesture(
-            TapGesture(count: 2).onEnded { onOpen() }
-        )
+        .padding(.vertical, 3)
+        .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture(count: 2).onEnded { onOpen() })
     }
 
-    private var rowBackground: Color {
-        if isSelected { return Color.accentColor }
-        if isHovered { return Color.primary.opacity(0.06) }
-        return Color.clear
+    private func actionButton(_ icon: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(width: 24, height: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .help(store.localization.text(help))
     }
 }
 
 struct KindTag: View {
     let kind: PathKind
     @ObservedObject var L: LocalizationStore
-    var selected: Bool = false
 
     var body: some View {
         Text(L.text(kind.displayKey))
             .font(.caption2.weight(.medium))
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 5)
             .padding(.vertical, 1)
             .background(
-                selected
-                    ? Color.white.opacity(0.22)
-                    : (kind == .workspace ? Color.purple.opacity(0.15) : Color.blue.opacity(0.15))
-            )
-            .foregroundStyle(
-                selected
-                    ? Color.white
-                    : (kind == .workspace ? Color.purple : Color.blue)
+                (kind == .workspace ? Color.purple : Color.blue).opacity(0.12)
             )
             .clipShape(Capsule())
             .fixedSize()

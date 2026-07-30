@@ -249,25 +249,22 @@ private struct FilterRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
-                Label(title, systemImage: systemImage)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Text("\(count)")
-                    .font(.caption.monospacedDigit().weight(.medium))
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(
-                        Capsule()
-                            .fill(isSelected ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.12))
-                    )
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+            Label(title, systemImage: systemImage)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(isSelected ? Color.accentColor.opacity(0.15) : Color.clear)
+        .badge(count)
+        .listRowBackground(
+            Group {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(Color.accentColor.opacity(0.2))
+                        .padding(.horizontal, 4)
+                }
+            }
+        )
     }
 }
 
