@@ -7,7 +7,7 @@ struct FileSystemNode: Identifiable, Hashable {
     let isDirectory: Bool
     let fileSize: Int64?
     let modifiedAt: Date?
-    let children: [FileSystemNode]
+    var children: [FileSystemNode]
 
     var displayPath: String {
         path.replacingOccurrences(of: NSHomeDirectory(), with: "~")

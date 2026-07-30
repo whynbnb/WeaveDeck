@@ -50,28 +50,29 @@ enum DirectoryScanner {
             truncated = true
             return []
         }
-        guard nodeCount < maxNodes else {
-            truncated = true
-            return []
-        }
 
         let fm = FileManager.default
         guard let names = try? fm.contentsOfDirectory(atPath: path) else {
             return []
         }
 
-        var result: [FileSystemNode] = []
-
+        // Phase 1: list all direct children as nodes (no recursion yet).
+        // This guarantees siblings stay visible even when an earlier sibling's
+        // deep subtree exhausts the node budget — a depth-first scan would
+        // otherwise silently drop later siblings (e.g. a workspace with a huge
+        // assets/ folder would hide the sibling project directory entirely).
+        var nodes: [FileSystemNode] = []
         for name in names.sorted(by: { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }) {
-            if nodeCount >= maxNodes {
-                truncated = true
-                break
-            }
             if shouldSkip(name) { continue }
 
             let full = (path as NSString).appendingPathComponent(name)
             var isDir: ObjCBool = false
             guard fm.fileExists(atPath: full, isDirectory: &isDir) else { continue }
+
+            if nodeCount >= maxNodes {
+                truncated = true
+                break
+            }
 
             nodeCount += 1
             let attrs = try? fm.attributesOfItem(atPath: full)
@@ -80,15 +81,7 @@ enum DirectoryScanner {
 
             if isDir.boolValue {
                 totalDirectories += 1
-                let kids = scanDirectory(
-                    path: full,
-                    depth: depth + 1,
-                    totalFiles: &totalFiles,
-                    totalDirectories: &totalDirectories,
-                    nodeCount: &nodeCount,
-                    truncated: &truncated
-                )
-                result.append(
+                nodes.append(
                     FileSystemNode(
                         id: full,
                         name: name,
@@ -96,12 +89,12 @@ enum DirectoryScanner {
                         isDirectory: true,
                         fileSize: nil,
                         modifiedAt: modified,
-                        children: kids
+                        children: [] // filled in phase 2
                     )
                 )
             } else {
                 totalFiles += 1
-                result.append(
+                nodes.append(
                     FileSystemNode(
                         id: full,
                         name: name,
@@ -115,7 +108,23 @@ enum DirectoryScanner {
             }
         }
 
-        return result.sorted { lhs, rhs in
+        // Phase 2: recurse into each subdirectory (budget permitting).
+        for i in nodes.indices where nodes[i].isDirectory {
+            if nodeCount >= maxNodes {
+                truncated = true
+                break
+            }
+            nodes[i].children = scanDirectory(
+                path: nodes[i].path,
+                depth: depth + 1,
+                totalFiles: &totalFiles,
+                totalDirectories: &totalDirectories,
+                nodeCount: &nodeCount,
+                truncated: &truncated
+            )
+        }
+
+        return nodes.sorted { lhs, rhs in
             if lhs.isDirectory != rhs.isDirectory {
                 return lhs.isDirectory && !rhs.isDirectory
             }
