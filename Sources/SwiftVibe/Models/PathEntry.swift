@@ -88,8 +88,16 @@ struct PathEntry: Identifiable, Codable, Hashable {
         FileManager.default.fileExists(atPath: path)
     }
 
+    /// Whether this path is inside a git working tree (the `.git` dir may be
+    /// in this directory or any ancestor — matches git's own lookup behavior).
     var isGitRepository: Bool {
-        FileManager.default.fileExists(atPath: (path as NSString).appendingPathComponent(".git"))
+        var url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+        let fm = FileManager.default
+        while url.path != "/" {
+            if fm.fileExists(atPath: url.appendingPathComponent(".git").path) { return true }
+            url = url.deletingLastPathComponent()
+        }
+        return false
     }
 
     var displayPath: String {

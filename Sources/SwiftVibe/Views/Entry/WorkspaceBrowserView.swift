@@ -10,6 +10,7 @@ struct WorkspaceBrowserView: View {
     @State private var scanResult: FileSystemScanResult?
     @State private var isLoading = false
     @State private var loadError: String?
+    @State private var hoveredNodeID: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -71,20 +72,60 @@ struct WorkspaceBrowserView: View {
                     Button {
                         selectedNode = node
                     } label: {
-                        Label {
+                        HStack(spacing: 6) {
+                            Image(systemName: node.systemImage)
+                                .foregroundStyle(node.isDirectory ? Color.accentColor : Color.secondary)
                             Text(node.name)
                                 .lineLimit(1)
                                 .foregroundStyle(
                                     selectedNode?.id == node.id ? Color.accentColor : Color.primary
                                 )
-                        } icon: {
-                            Image(systemName: node.systemImage)
-                                .foregroundStyle(node.isDirectory ? Color.accentColor : Color.secondary)
+                            if node.isDirectory, store.isProjectEntry(at: node.path) {
+                                Text(store.localization.text("kind.project"))
+                                    .font(.caption2.weight(.medium))
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 1)
+                                    .background(Color.blue.opacity(0.12))
+                                    .foregroundStyle(Color.blue)
+                                    .clipShape(Capsule())
+                            }
+                            Spacer(minLength: 0)
+                            if node.isDirectory, hoveredNodeID == node.id {
+                                if store.isProjectEntry(at: node.path) {
+                                    Button {
+                                        if let entry = store.data.entries.first(where: {
+                                            $0.path == (node.path as NSString).expandingTildeInPath
+                                        }) {
+                                            store.openInLibrary(entry.id)
+                                        }
+                                    } label: {
+                                        Image(systemName: "books.vertical")
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .help(store.localization.text("workspace.action.open.library"))
+                                } else if !store.wouldNestProject(at: node.path) {
+                                    Button {
+                                        store.beginAddEntry(
+                                            path: node.path,
+                                            kind: .project
+                                        )
+                                    } label: {
+                                        Image(systemName: "plus.circle")
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .help(store.localization.text("workspace.action.add.library"))
+                                }
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .onHover { hovering in
+                        withAnimation(.easeInOut(duration: 0.1)) {
+                            hoveredNodeID = hovering ? node.id : nil
+                        }
+                    }
                     .listRowBackground(
                         selectedNode?.id == node.id
                             ? Color.accentColor.opacity(0.12)
@@ -93,13 +134,12 @@ struct WorkspaceBrowserView: View {
                     .contextMenu {
                         if node.isDirectory {
                             Button(store.localization.text("workspace.action.add.library")) {
-                                // Subfolders of a workspace: project by default, off Git board unless toggled.
                                 store.beginAddEntry(
                                     path: node.path,
-                                    kind: .project,
-                                    includeInGitPage: false
+                                    kind: .project
                                 )
                             }
+                            .disabled(store.wouldNestProject(at: node.path))
                             if store.isHerdrActive {
                                 Button(store.localization.text("action.open.herdr")) {
                                     store.openPathInHerdr(path: node.path)

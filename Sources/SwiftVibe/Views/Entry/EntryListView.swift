@@ -4,6 +4,7 @@ struct EntryListView: View {
     @EnvironmentObject private var store: AppStore
     @Binding var editor: EntryEditorPresentation?
     @State private var createRemoteFor: PathEntry?
+    @State private var collapsedWorkspaces: Set<UUID> = []
 
     @ViewBuilder
     private func editorMenuButtons(for entry: PathEntry) -> some View {
@@ -45,71 +46,105 @@ struct EntryListView: View {
             get: { store.data.selectedEntryID },
             set: { store.selectEntry($0) }
         )) {
-            ForEach(store.filteredEntries) { entry in
-                EntryRow(
-                    entry: entry,
-                    onOpen: { store.openEntry(entry) }
-                )
-                .tag(entry.id)
-                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                    Button(role: .destructive) {
-                        store.deleteEntry(entry.id)
+            ForEach(store.entryTree) { node in
+                if let children = node.children, !children.isEmpty {
+                    DisclosureGroup(isExpanded: workspaceExpandedBinding(node.entry.id)) {
+                        ForEach(children) { child in
+                            rowView(child.entry)
+                        }
                     } label: {
-                        Label(store.localization.text("action.delete"), systemImage: "trash")
+                        rowLabel(node.entry)
                     }
-                }
-                .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                    Button {
-                        store.openEntry(entry)
-                    } label: {
-                        Label(store.localization.text("action.open.terminal"), systemImage: "terminal")
-                    }
-                    .tint(.accentColor)
-                }
-                .contextMenu {
-                    Button(store.localization.text("action.open.terminal")) {
-                        store.openEntry(entry)
-                    }
-                    if store.isHerdrActive {
-                        Button(store.localization.text("action.open.herdr")) {
-                            store.openInHerdr(entry)
-                        }
-                    }
-                    editorMenuButtons(for: entry)
-                    Button(store.localization.text("action.open.finder")) {
-                        store.openInFinder(entry)
-                    }
-                    if store.hasGitHosts {
-                        Divider()
-                        Button(store.localization.text("action.create.remote")) {
-                            createRemoteFor = entry
-                        }
-                    }
-                    if entry.isGitRepository {
-                        Button {
-                            store.setIncludeInGitPage(
-                                entryID: entry.id,
-                                !entry.includeInGitPage
-                            )
-                        } label: {
-                            Text(
-                                entry.includeInGitPage
-                                    ? store.localization.text("action.hide.git.page")
-                                    : store.localization.text("action.show.git.page")
-                            )
-                        }
-                    }
-                    Divider()
-                    Button(store.localization.text("action.edit")) {
-                        editor = .edit(entry)
-                    }
-                    Button(store.localization.text("action.delete"), role: .destructive) {
-                        store.deleteEntry(entry.id)
-                    }
+                    .tag(node.entry.id)
+                    .contextMenu { contextMenu(for: node.entry) }
+                } else {
+                    rowView(node.entry)
                 }
             }
         }
         .listStyle(.inset)
+    }
+
+    /// All workspaces start expanded; user can collapse individually.
+    private func workspaceExpandedBinding(_ id: UUID) -> Binding<Bool> {
+        Binding(
+            get: { !collapsedWorkspaces.contains(id) },
+            set: { expanded in
+                if expanded {
+                    collapsedWorkspaces.remove(id)
+                } else {
+                    collapsedWorkspaces.insert(id)
+                }
+            }
+        )
+    }
+
+    private func rowView(_ entry: PathEntry) -> some View {
+        EntryRow(entry: entry, onOpen: { store.openEntry(entry) })
+            .tag(entry.id)
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                Button(role: .destructive) {
+                    store.deleteEntry(entry.id)
+                } label: {
+                    Label(store.localization.text("action.delete"), systemImage: "trash")
+                }
+            }
+            .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                Button {
+                    store.openEntry(entry)
+                } label: {
+                    Label(store.localization.text("action.open.terminal"), systemImage: "terminal")
+                }
+                .tint(.accentColor)
+            }
+            .contextMenu { contextMenu(for: entry) }
+    }
+
+    private func rowLabel(_ entry: PathEntry) -> some View {
+        EntryRow(entry: entry, onOpen: { store.openEntry(entry) })
+    }
+
+    @ViewBuilder
+    private func contextMenu(for entry: PathEntry) -> some View {
+        Button(store.localization.text("action.open.terminal")) {
+            store.openEntry(entry)
+        }
+        if store.isHerdrActive {
+            Button(store.localization.text("action.open.herdr")) {
+                store.openInHerdr(entry)
+            }
+        }
+        editorMenuButtons(for: entry)
+        Button(store.localization.text("action.open.finder")) {
+            store.openInFinder(entry)
+        }
+        if store.hasGitHosts {
+            Divider()
+            Button(store.localization.text("action.create.remote")) {
+                createRemoteFor = entry
+            }
+        }
+        if entry.isGitRepository {
+            Button {
+                store.setIncludeInGitPage(
+                    entryID: entry.id,
+                    !entry.includeInGitPage
+                )
+            } label: {
+                Text(
+                    entry.includeInGitPage
+                        ? store.localization.text("action.hide.git.page")
+                        : store.localization.text("action.show.git.page")
+                )
+            }
+        }
+        Divider()
+        Button(store.localization.text("action.edit")) {
+            editor = .edit(entry)
+        }
+        Button(store.localization.text("action.delete"), role: .destructive) {
+            store.deleteEntry(entry.id)
+        }
     }
 }
 

@@ -37,9 +37,16 @@ struct ParsedGitRemote: Equatable {
 }
 
 enum GitService {
+    /// Whether the path is inside a git working tree — the `.git` dir may be in
+    /// this directory or any ancestor (matches git's own discovery behavior).
     static func isRepository(at path: String) -> Bool {
-        let gitPath = (path as NSString).appendingPathComponent(".git")
-        return FileManager.default.fileExists(atPath: gitPath)
+        var url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+        let fm = FileManager.default
+        while url.path != "/" {
+            if fm.fileExists(atPath: url.appendingPathComponent(".git").path) { return true }
+            url = url.deletingLastPathComponent()
+        }
+        return false
     }
 
     static func currentBranch(at path: String) -> String? {

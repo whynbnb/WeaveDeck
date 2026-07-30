@@ -202,6 +202,10 @@ final class LocalizationStore: ObservableObject {
                 "en": "This path is already added",
                 "zh-Hans": "该路径已添加"
             ],
+            "project.nested": [
+                "en": "Projects can't nest — this folder is inside or contains an existing project",
+                "zh-Hans": "项目不能嵌套 — 该目录位于已有项目内或包含已有项目"
+            ],
             "field.name": ["en": "Name", "zh-Hans": "名称"],
             "field.path": ["en": "Path", "zh-Hans": "路径"],
             "field.notes": ["en": "Notes", "zh-Hans": "备注"],
@@ -383,6 +387,10 @@ final class LocalizationStore: ObservableObject {
             "workspace.action.add.library": [
                 "en": "Add to Library",
                 "zh-Hans": "加入路径库"
+            ],
+            "workspace.action.open.library": [
+                "en": "Open in Library",
+                "zh-Hans": "在库中打开"
             ],
             "workspace.truncated": ["en": "truncated", "zh-Hans": "已截断"],
             "workspace.item.info": ["en": "Item Info", "zh-Hans": "项目信息"],

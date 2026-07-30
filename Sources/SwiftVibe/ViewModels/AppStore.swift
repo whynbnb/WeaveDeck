@@ -73,6 +73,13 @@ final class AppStore: ObservableObject {
         var isSyncing: Bool = false
     }
 
+    /// A workspace groups its contained project entries as children.
+    struct EntryTreeNode: Identifiable {
+        let entry: PathEntry
+        var children: [EntryTreeNode]?
+        var id: UUID { entry.id }
+    }
+
     struct EntryDraft: Equatable, Identifiable {
         let id = UUID()
         var path: String
@@ -167,6 +174,39 @@ final class AppStore: ObservableObject {
             $0.tags.joined(separator: " ").lowercased().contains(q) ||
             $0.kind.rawValue.lowercased().contains(q)
         }
+    }
+
+    /// Tree view of filtered entries: workspaces group their contained
+    /// projects as children; standalone projects are top-level leaves.
+    /// When a type filter excludes workspaces, all projects become leaves.
+    var entryTree: [EntryTreeNode] {
+        let entries = filteredEntries
+        let workspaces = entries.filter { $0.kind == .workspace }
+
+        // Pre-compute which projects are children of a workspace.
+        var childIDs = Set<UUID>()
+        for ws in workspaces {
+            let wsPath = (ws.path as NSString).expandingTildeInPath
+            for proj in entries where proj.kind == .project {
+                let p = (proj.path as NSString).expandingTildeInPath
+                if p.hasPrefix(wsPath + "/") { childIDs.insert(proj.id) }
+            }
+        }
+
+        var nodes: [EntryTreeNode] = []
+        for entry in entries {
+            if entry.kind == .workspace {
+                let wsPath = (entry.path as NSString).expandingTildeInPath
+                let kids = entries.filter { proj in
+                    guard proj.kind == .project else { return false }
+                    return ((proj.path as NSString).expandingTildeInPath).hasPrefix(wsPath + "/")
+                }.map { EntryTreeNode(entry: $0, children: nil) }
+                nodes.append(EntryTreeNode(entry: entry, children: kids.isEmpty ? nil : kids))
+            } else if entry.kind == .project, !childIDs.contains(entry.id) {
+                nodes.append(EntryTreeNode(entry: entry, children: nil))
+            }
+        }
+        return nodes
     }
 
     /// Recently opened (legacy helper).
@@ -273,6 +313,28 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// Whether adding a project at `path` would nest inside or contain an
+    /// existing project entry. Projects may live inside a workspace, but
+    /// a project cannot contain or be contained by another project.
+    func wouldNestProject(at path: String) -> Bool {
+        let expanded = (path as NSString).expandingTildeInPath
+        for entry in data.entries where entry.kind == .project {
+            let entryPath = (entry.path as NSString).expandingTildeInPath
+            if expanded == entryPath { continue } // exact duplicate handled elsewhere
+            // New project is inside an existing project, or would contain one.
+            if expanded.hasPrefix(entryPath + "/") || entryPath.hasPrefix(expanded + "/") {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Whether a project entry already exists at this exact path.
+    func isProjectEntry(at path: String) -> Bool {
+        let expanded = (path as NSString).expandingTildeInPath
+        return data.entries.contains { $0.path == expanded && $0.kind == .project }
+    }
+
     /// Open add sheet with a dropped (or otherwise provided) directory path.
     /// - Parameter includeInGitPage: override Git board visibility (workspace children default off).
     func beginAddEntry(path: String, kind: PathKind? = nil, includeInGitPage: Bool? = nil) {
@@ -289,6 +351,13 @@ final class AppStore: ObservableObject {
         }
 
         let resolvedKind = kind ?? data.selectedKind ?? .project
+
+        // Projects can't nest inside or contain other projects.
+        if resolvedKind == .project, wouldNestProject(at: expanded) {
+            showToast(localization.text("project.nested"))
+            return
+        }
+
         var draftTags: [String] = []
         if let tag = data.selectedTag {
             draftTags = [tag]
