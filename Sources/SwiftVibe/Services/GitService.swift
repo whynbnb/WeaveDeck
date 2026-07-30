@@ -46,6 +46,11 @@ enum GitService {
         run(arguments: ["-C", path, "rev-parse", "--abbrev-ref", "HEAD"], timeout: 2)
     }
 
+    /// Whether the repo has at least one commit on HEAD.
+    static func hasCommits(at path: String) -> Bool {
+        run(arguments: ["-C", path, "rev-parse", "--verify", "HEAD"], timeout: 2) != nil
+    }
+
     static func shortStatus(at path: String) -> String? {
         guard let output = run(arguments: ["-C", path, "status", "--porcelain", "-uno"], timeout: 3) else {
             return nil
@@ -87,6 +92,31 @@ enum GitService {
         return run(arguments: ["-C", path, "remote", "get-url", name], timeout: 2) != nil
     }
 
+    /// Get the URL for a named remote, or nil.
+    static func remoteURL(at path: String, name: String) -> String? {
+        guard isRepository(at: path) else { return nil }
+        return run(arguments: ["-C", path, "remote", "get-url", name], timeout: 2)
+    }
+
+    /// All configured remotes as `(name, url)`. Empty when not a repo.
+    static func allRemotes(at path: String) -> [(name: String, url: String)] {
+        guard isRepository(at: path) else { return [] }
+        guard let output = run(arguments: ["-C", path, "remote", "-v"], timeout: 3) else {
+            return []
+        }
+        var seen: [String: String] = [:]
+        for line in output.split(separator: "\n") {
+            let parts = line.split(separator: "\t")
+            guard parts.count >= 2 else { continue }
+            let name = String(parts[0])
+            // `git remote -v` repeats each remote twice (fetch + push): "name\turl (fetch)".
+            let urlToken = String(parts[1])
+            guard let url = urlToken.split(separator: " ").first else { continue }
+            if seen[name] == nil { seen[name] = String(url) }
+        }
+        return seen.sorted { $0.key < $1.key }.map { (name: $0.key, url: $0.value) }
+    }
+
     static func sanitizeRemoteName(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_."))
@@ -98,6 +128,130 @@ enum GitService {
     @discardableResult
     static func setOriginRemote(at path: String, url: String) -> Bool {
         setRemote(at: path, name: "origin", url: url)
+    }
+
+    /// Embed token in HTTPS clone URL for one-shot push (Gitea/Forgejo).
+    /// Gitea/Forgejo expect the literal username `oauth2` with the token as
+    /// password — NOT the GitHub `<token>:x-oauth-basic` format.
+    static func authenticatedHTTPSCloneURL(cloneURL: String, token: String) -> String? {
+        guard cloneURL.hasPrefix("http://") || cloneURL.hasPrefix("https://"),
+              var components = URLComponents(string: cloneURL)
+        else { return nil }
+        components.user = "oauth2"
+        components.password = token
+        return components.string
+    }
+
+    struct PushResult: Equatable {
+        var ok: Bool
+        var message: String
+    }
+
+    /// Push current branch to remote (`git push -u <remote> <branch>`).
+    /// When `authHeader` is set (e.g. `Authorization: token <tok>`), it's passed
+    /// via `http.extraHeader` so the remote URL stays clean — no token embedding,
+    /// no credential-helper interference. This is the same auth scheme the
+    /// Gitea/Forgejo REST API uses.
+    static func push(
+        at path: String,
+        remote: String,
+        branch: String? = nil,
+        setUpstream: Bool = true,
+        timeout: TimeInterval = 45,
+        authHeader: String? = nil
+    ) -> PushResult {
+        guard isRepository(at: path) else {
+            return PushResult(ok: false, message: "Not a Git repository")
+        }
+        let remoteName = sanitizeRemoteName(remote)
+        guard !remoteName.isEmpty else {
+            return PushResult(ok: false, message: "Invalid remote name")
+        }
+        let branchName = (branch?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap {
+            $0.isEmpty ? nil : $0
+        } ?? currentBranch(at: path) ?? "HEAD"
+
+        // Disable credential helpers for this invocation so the extraHeader is
+        // the ONLY source of credentials. Never prompt on stdin.
+        var args = ["-C", path, "-c", "credential.helper="]
+        if let authHeader, !authHeader.isEmpty {
+            args += ["-c", "http.extraHeader=\(authHeader)"]
+        }
+        // Auto-exempt LAN/private hosts from a configured global proxy — a proxy
+        // can't reach internal IPs and returns 502. Public hosts keep the proxy.
+        let resolvedURL = remoteURL(at: path, name: remoteName)
+        if let resolvedURL, Self.isPrivateOrLANHost(resolvedURL) {
+            args += ["-c", "http.proxy=", "-c", "https.proxy="]
+        }
+        args.append("push")
+        if setUpstream {
+            args.append("-u")
+        }
+        args += [remoteName, branchName]
+
+        var env = ProcessInfo.processInfo.environment
+        env["GIT_TERMINAL_PROMPT"] = "0"
+        env["GIT_ASKPASS"] = ""
+        env["SSH_ASKPASS"] = ""
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        process.arguments = args
+        process.environment = env
+        process.standardOutput = FileHandle.nullDevice
+        let stderr = Pipe()
+        process.standardError = stderr
+
+        var stderrData = Data()
+        let drainLock = NSLock()
+        let drainThread = Thread {
+            let chunk = stderr.fileHandleForReading.readDataToEndOfFile()
+            drainLock.lock()
+            stderrData.append(chunk)
+            drainLock.unlock()
+        }
+        drainThread.start()
+
+        // Watchdog: kill the process if it doesn't exit within `timeout`.
+        let watchdog = DispatchSource.makeTimerSource()
+        watchdog.schedule(deadline: .now() + timeout)
+        watchdog.setEventHandler {
+            if process.isRunning { process.terminate() }
+        }
+        watchdog.resume()
+
+        do {
+            try process.run()
+        } catch {
+            watchdog.cancel()
+            return PushResult(ok: false, message: "Failed to run git push: \(error.localizedDescription)")
+        }
+        process.waitUntilExit()
+        watchdog.cancel()
+        drainThread.cancel()
+
+        let timedOut = process.isRunning
+        let err = { () -> String in
+            drainLock.lock()
+            defer { drainLock.unlock() }
+            return String(data: stderrData, encoding: .utf8) ?? ""
+        }()
+        let combined = err.trimmingCharacters(in: .whitespacesAndNewlines)
+        let remoteURL = GitService.remoteURL(at: path, name: remoteName)
+        NSLog("[SwiftVibe] git push path=\(path) remote=\(remoteName) branch=\(branchName) url=\(remoteURL ?? "?") exit=\(process.terminationStatus) timedOut=\(timedOut) stderr=\(combined)")
+
+        if timedOut {
+            return PushResult(ok: false, message: "git push timed out (\(Int(timeout))s)\n\(combined)")
+        }
+        if process.terminationStatus == 0 {
+            return PushResult(ok: true, message: combined.isEmpty ? "ok" : combined)
+        }
+        return PushResult(
+            ok: false,
+            message: combined.isEmpty
+                ? "git push failed (exit \(process.terminationStatus))"
+                : "exit \(process.terminationStatus): \(combined)"
+        )
     }
 
     /// Full snapshot for a path. Safe to call off main thread.
@@ -204,6 +358,36 @@ enum GitService {
             }
         }
         return nil
+    }
+
+    /// Whether a remote URL points at a LAN/private host (RFC1918, loopback,
+    /// link-local). Used to auto-exempt such hosts from a configured HTTP proxy,
+    /// which can't reach internal IPs and would return 502.
+    static func isPrivateOrLANHost(_ remoteURL: String) -> Bool {
+        guard let comps = URLComponents(string: remoteURL),
+              let host = comps.host?.lowercased(), !host.isEmpty
+        else { return false }
+        if host == "localhost" { return true }
+
+        // IPv4: 10/8, 172.16/12, 192.168/16, 127/8 (loopback), 169.254/16 (link-local).
+        let parts = host.split(separator: ".").compactMap { Int($0) }
+        if parts.count == 4 {
+            let a = parts[0], b = parts[1]
+            if a == 10 { return true }
+            if a == 172, (16...31).contains(b) { return true }
+            if a == 192, b == 168 { return true }
+            if a == 127 { return true }
+            if a == 169, b == 254 { return true }
+            return false
+        }
+        // IPv6 loopback / link-local / unique-local.
+        if host.contains(":") {
+            if host == "::1" { return true }
+            if host.hasPrefix("fe80:") || host.hasPrefix("fe8")
+                || host.hasPrefix("fea") || host.hasPrefix("feb") { return true }
+            if host.hasPrefix("fc") || host.hasPrefix("fd") { return true }
+        }
+        return false
     }
 
     private static func run(arguments: [String], timeout: TimeInterval) -> String? {

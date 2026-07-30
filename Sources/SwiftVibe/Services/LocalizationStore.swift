@@ -68,6 +68,11 @@ final class LocalizationStore: ObservableObject {
             "git.action.sync.one": ["en": "Sync API", "zh-Hans": "同步 API"],
             "git.action.open.library": ["en": "Open in Library", "zh-Hans": "在库中打开"],
             "git.action.open.web": ["en": "Open in browser", "zh-Hans": "浏览器打开"],
+            "git.action.push.remote": ["en": "Push to remote", "zh-Hans": "推送到远端"],
+            "push.console.running": ["en": "Running…", "zh-Hans": "执行中…"],
+            "push.console.copy": ["en": "Copy log", "zh-Hans": "复制日志"],
+            "push.console.copied": ["en": "Copied", "zh-Hans": "已复制"],
+            "push.console.close": ["en": "Close", "zh-Hans": "关闭"],
             "git.sync.done": ["en": "Git sync finished", "zh-Hans": "Git 同步完成"],
             "git.card.not.repo": ["en": "Not a Git repository", "zh-Hans": "非 Git 仓库"],
             "git.card.no.origin": ["en": "No origin", "zh-Hans": "无 origin"],
@@ -202,6 +207,16 @@ final class LocalizationStore: ObservableObject {
             "field.notes": ["en": "Notes", "zh-Hans": "备注"],
             "field.kind": ["en": "Type", "zh-Hans": "类型"],
             "field.tags": ["en": "Tags", "zh-Hans": "标签"],
+            "field.include.git.page": [
+                "en": "Show on Git page",
+                "zh-Hans": "显示在 Git 页"
+            ],
+            "field.include.git.page.hint": [
+                "en": "Workspaces default off (they are project collections). Only Git repos appear on the board.",
+                "zh-Hans": "工作区默认关闭（作为项目集合）。Git 页只显示真正的 Git 仓库。"
+            ],
+            "action.show.git.page": ["en": "Show on Git page", "zh-Hans": "显示在 Git 页"],
+            "action.hide.git.page": ["en": "Hide from Git page", "zh-Hans": "从 Git 页隐藏"],
             "settings.general": ["en": "General", "zh-Hans": "通用"],
             "settings.appearance": ["en": "Appearance", "zh-Hans": "外观"],
             "settings.tab.launchers": ["en": "Launch", "zh-Hans": "启动"],
@@ -230,6 +245,7 @@ final class LocalizationStore: ObservableObject {
                 "en": "Empty = token user. Org login for organization repos.",
                 "zh-Hans": "留空=Token 用户。填写组织名则在该组织下建库。"
             ],
+            "githost.owner.self": ["en": "(self)", "zh-Hans": "（自己）"],
             "githost.test": ["en": "Test Connection", "zh-Hans": "测试连接"],
             "githost.test.ok": ["en": "Connected as", "zh-Hans": "已连接，用户"],
             "githost.no.token": ["en": "No token", "zh-Hans": "无 Token"],
@@ -243,6 +259,17 @@ final class LocalizationStore: ObservableObject {
                 "zh-Hans": "缺少 Access Token — 请在 设置 → Git 主机 中添加"
             ],
             "githost.created": ["en": "Created repository", "zh-Hans": "已创建仓库"],
+            "githost.reused": ["en": "Repository already exists", "zh-Hans": "仓库已存在"],
+            "githost.creating": ["en": "Creating remote repo…", "zh-Hans": "正在创建远程仓库…"],
+            "githost.create.failed": ["en": "Create failed", "zh-Hans": "创建失败"],
+            "githost.exists.reuse.failed": [
+                "en": "Repo exists on host but couldn't be fetched — set the remote manually.",
+                "zh-Hans": "远程仓库已存在但无法读取信息，请手动设置 remote。"
+            ],
+            "githost.no.commits": [
+                "en": "No commits yet — commit first, then push.",
+                "zh-Hans": "本地还没有提交，请先 commit 再推送。"
+            ],
             "action.create.remote": ["en": "Create Remote Repo", "zh-Hans": "创建远程仓库"],
             "dialog.create.remote": ["en": "Create Remote Repository", "zh-Hans": "创建远程仓库"],
             "githost.repo.name": ["en": "Repository name", "zh-Hans": "仓库名"],
@@ -257,6 +284,25 @@ final class LocalizationStore: ObservableObject {
             "githost.remote.hint.origin": [
                 "en": "origin already exists — use another name (e.g. gitea).",
                 "zh-Hans": "已有 origin — 请用其它名称（如 gitea）。"
+            ],
+            "githost.push.after": [
+                "en": "Push code after create",
+                "zh-Hans": "创建后推送代码"
+            ],
+            "githost.push.after.hint": [
+                "en": "Runs git push -u so the empty Gitea repo receives your commits.",
+                "zh-Hans": "执行 git push -u，把本地提交推到新建的空仓库。"
+            ],
+            "githost.pushed": ["en": "pushed", "zh-Hans": "已推送"],
+            "githost.push.failed": ["en": "push failed", "zh-Hans": "推送失败"],
+            "githost.pushing": ["en": "Pushing…", "zh-Hans": "正在推送…"],
+            "githost.push.no.link": [
+                "en": "No Gitea/Forgejo remote linked — create one first.",
+                "zh-Hans": "未关联 Gitea/Forgejo 远程仓库，请先创建。"
+            ],
+            "githost.push.no.remote": [
+                "en": "Remote URL missing — refresh and retry.",
+                "zh-Hans": "缺少远程地址，请刷新后重试。"
             ],
             "githost.host": ["en": "Host", "zh-Hans": "主机"],
             "settings.terminals": ["en": "Terminals", "zh-Hans": "终端"],

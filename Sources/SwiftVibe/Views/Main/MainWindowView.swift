@@ -39,6 +39,21 @@ var body: some View {
                     .padding(.bottom, 20)
             }
         }
+        .overlay {
+            if store.pushConsole.visible {
+                ZStack {
+                    Color.black.opacity(0.18)
+                        .ignoresSafeArea()
+                        .onTapGesture {
+                            if !store.pushConsole.running {
+                                store.dismissPushConsole()
+                            }
+                        }
+                    PushConsoleView()
+                }
+                .transition(.opacity)
+            }
+        }
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             handleDrop(providers)
         }
@@ -118,7 +133,7 @@ var body: some View {
                 FilterRow(
                     title: store.localization.text("nav.git"),
                     systemImage: "arrow.triangle.branch",
-                    count: store.data.entries.filter(\.isGitRepository).count,
+                    count: store.gitPageEntries.count,
                     isSelected: store.mainContentMode == .git
                 ) {
                     store.setMainContentMode(.git)

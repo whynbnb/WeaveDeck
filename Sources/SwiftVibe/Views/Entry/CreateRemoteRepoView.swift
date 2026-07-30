@@ -12,6 +12,7 @@ struct CreateRemoteRepoView: View {
     @State private var isPrivate = true
     @State private var setRemote = true
     @State private var remoteName = "gitea"
+    @State private var pushAfterCreate = true
     @State private var hasOrigin = false
 
     var body: some View {
@@ -62,6 +63,11 @@ struct CreateRemoteRepoView: View {
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
+
+                    Toggle(store.localization.text("githost.push.after"), isOn: $pushAfterCreate)
+                    Text(store.localization.text("githost.push.after.hint"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -91,6 +97,9 @@ struct CreateRemoteRepoView: View {
                 owner = host.defaultOwner
                 applyDefaultRemoteName(for: host)
             }
+        }
+        .onChange(of: setRemote) { enabled in
+            if !enabled { pushAfterCreate = false }
         }
     }
 
@@ -124,7 +133,8 @@ struct CreateRemoteRepoView: View {
             owner: ownerValue.isEmpty ? nil : ownerValue,
             isPrivate: isPrivate,
             setRemote: setRemote,
-            remoteName: remoteName
+            remoteName: remoteName,
+            pushAfterCreate: setRemote && pushAfterCreate
         )
         dismiss()
     }

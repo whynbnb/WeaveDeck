@@ -18,6 +18,17 @@ final class AppStore: ObservableObject {
     /// When set, UI presents the add-entry sheet with path prefilled.
     @Published var pendingNewEntryDraft: EntryDraft?
 
+    /// Floating push/create console: live progress + git log.
+    struct PushConsoleState: Equatable {
+        var running: Bool = false
+        var title: String = ""
+        var lines: [String] = []
+        /// nil = still running, true = success, false = failed.
+        var ok: Bool? = nil
+        var visible: Bool = false
+    }
+    @Published var pushConsole = PushConsoleState()
+
     let localization = LocalizationStore()
     private var persistTask: Task<Void, Never>?
     private var herdrRefreshTask: Task<Void, Never>?
@@ -41,6 +52,8 @@ final class AppStore: ObservableObject {
         var remoteOwner: String?
         var remoteRepo: String?
         var matchedHostID: UUID?
+        var hostRemoteName: String?
+        var hostRemoteURL: String?
         var apiFullName: String?
         var apiPrivate: Bool?
         var apiEmpty: Bool?
@@ -58,6 +71,8 @@ final class AppStore: ObservableObject {
         var name: String
         var kind: PathKind
         var tags: [String] = []
+        /// nil = derive from kind (workspace → false).
+        var includeInGitPage: Bool? = nil
     }
 
     /// In-memory herdr status; menu reads this only.
@@ -251,7 +266,8 @@ final class AppStore: ObservableObject {
     }
 
     /// Open add sheet with a dropped (or otherwise provided) directory path.
-    func beginAddEntry(path: String, kind: PathKind? = nil) {
+    /// - Parameter includeInGitPage: override Git board visibility (workspace children default off).
+    func beginAddEntry(path: String, kind: PathKind? = nil, includeInGitPage: Bool? = nil) {
         let expanded = (path as NSString).expandingTildeInPath
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: expanded, isDirectory: &isDir), isDir.boolValue else {
@@ -274,7 +290,8 @@ final class AppStore: ObservableObject {
             path: expanded,
             name: URL(fileURLWithPath: expanded).lastPathComponent,
             kind: resolvedKind,
-            tags: draftTags
+            tags: draftTags,
+            includeInGitPage: includeInGitPage
         )
     }
 
@@ -951,7 +968,9 @@ final class AppStore: ObservableObject {
         }
     }
 
-    /// Create remote repo on host and optionally wire a local git remote (name customizable).
+    /// Create remote repo on host, wire local remote, optionally push code.
+    /// Idempotent: if the repo already exists on the host, fetch it and proceed
+    /// to set the remote + push instead of erroring out.
     func createRemoteRepository(
         for entry: PathEntry,
         host: GitHost,
@@ -959,7 +978,8 @@ final class AppStore: ObservableObject {
         owner: String?,
         isPrivate: Bool,
         setRemote: Bool,
-        remoteName: String
+        remoteName: String,
+        pushAfterCreate: Bool = true
     ) {
         guard let token = KeychainStore.loadToken(hostID: host.id), !token.isEmpty else {
             showToast(localization.text("githost.error.token"))
@@ -968,9 +988,22 @@ final class AppStore: ObservableObject {
         let path = entry.path
         let L = localization
         let remoteLabel = GitService.sanitizeRemoteName(remoteName)
+        let cleanName = GiteaClient.sanitizeRepoName(repoName)
+        let ownerLabel = owner?.trimmingCharacters(in: .whitespacesAndNewlines) ?? L.text("githost.owner.self")
+
+        beginPushConsole(
+            title: "\(L.text("dialog.create.remote")): \(entry.name)",
+            firstLine: "host: \(host.name) (\(host.baseURL))"
+        )
+        appendPushLog("owner: \(ownerLabel)")
+        appendPushLog("repo: \(cleanName) (\(isPrivate ? "private" : "public"))")
+        appendPushLog("create: POST /api/v1/.../repos")
         Task {
+            // 1) Create (or reuse) the remote repository.
+            let created: GiteaClient.CreatedRepo
+            var existed = false
             do {
-                let created = try await GiteaClient.createRepository(
+                created = try await GiteaClient.createRepository(
                     host: host,
                     token: token,
                     name: repoName,
@@ -979,27 +1012,210 @@ final class AppStore: ObservableObject {
                     description: entry.notes,
                     autoInit: false
                 )
-                var remoteSet = false
-                if setRemote, !path.isEmpty, !created.cloneURL.isEmpty, !remoteLabel.isEmpty {
-                    remoteSet = await Task.detached(priority: .utility) {
-                        _ = GitService.ensureRepository(at: path)
-                        return GitService.setRemote(
+                appendPushLog("created: \(created.fullName)")
+            } catch let GiteaClient.APIError.httpStatus(code, body) where code == 409
+                || code == 400
+                || (body.lowercased().contains("already exist")) {
+                appendPushLog("exists (\(code)) — fetching existing repo")
+                let resolvedOwner: String
+                if let o = owner?.trimmingCharacters(in: .whitespacesAndNewlines), !o.isEmpty {
+                    resolvedOwner = o
+                } else {
+                    let user = try? await GiteaClient.testConnection(host: host, token: token)
+                    resolvedOwner = user?.login ?? ""
+                }
+                guard !resolvedOwner.isEmpty,
+                      let existing = try? await GiteaClient.getRepository(
+                        host: host,
+                        token: token,
+                        owner: resolvedOwner,
+                        repo: cleanName
+                      ),
+                      let clone = existing.cloneURL, !clone.isEmpty
+                else {
+                    appendPushLog(L.text("githost.exists.reuse.failed"))
+                    endPushConsole(ok: false, summary: "✗ \(L.text("githost.create.failed"))")
+                    return
+                }
+                existed = true
+                created = GiteaClient.CreatedRepo(
+                    name: cleanName,
+                    fullName: existing.fullName,
+                    htmlURL: existing.htmlURL ?? "",
+                    cloneURL: clone,
+                    sshURL: "",
+                    privateRepo: existing.privateRepo
+                )
+                appendPushLog("reusing: \(created.fullName)")
+            } catch {
+                appendPushLog("\(L.text("githost.create.failed")): \(error.localizedDescription)")
+                endPushConsole(ok: false, summary: "✗ \(L.text("githost.create.failed"))")
+                return
+            }
+
+            // 2) Wire local remote + push.
+            if setRemote, !path.isEmpty, !created.cloneURL.isEmpty, !remoteLabel.isEmpty {
+                let authHeader = "Authorization: token \(token)"
+                if GitService.isPrivateOrLANHost(created.cloneURL) {
+                    appendPushLog("proxy: bypassed (LAN/private host)")
+                }
+                appendPushLog("ensure repo + set remote \(remoteLabel)")
+                let setOK = await Task.detached(priority: .utility) {
+                    _ = GitService.ensureRepository(at: path)
+                    return GitService.setRemote(at: path, name: remoteLabel, url: created.cloneURL)
+                }.value
+                appendPushLog(setOK ? "remote set: \(remoteLabel)" : "✗ set remote failed")
+
+                if setOK, pushAfterCreate {
+                    let noCommitsMsg = L.text("githost.no.commits")
+                    let notRepoMsg = L.text("git.card.not.repo")
+                    let precheck = await Task.detached(priority: .utility) { () -> (Bool, String) in
+                        guard GitService.isRepository(at: path) else { return (false, notRepoMsg) }
+                        guard GitService.hasCommits(at: path) else { return (false, noCommitsMsg) }
+                        return (true, GitService.currentBranch(at: path) ?? "HEAD")
+                    }.value
+                    if !precheck.0 {
+                        appendPushLog(precheck.1)
+                        endPushConsole(ok: false, summary: "✗ \(L.text("githost.push.failed"))")
+                        return
+                    }
+                    let branch = precheck.1
+                    appendPushLog("branch: \(branch)")
+                    appendPushLog("run: git -c credential.helper= -c http.extraHeader=\"Authorization: token ***\" push -u \(remoteLabel) \(branch)")
+                    let pushResult = await Task.detached(priority: .utility) {
+                        GitService.push(
                             at: path,
-                            name: remoteLabel,
-                            url: created.cloneURL
+                            remote: remoteLabel,
+                            setUpstream: true,
+                            authHeader: authHeader
                         )
                     }.value
-                    refreshGitInfo(for: entry)
+                    if !pushResult.message.isEmpty {
+                        for line in pushResult.message.split(separator: "\n", omittingEmptySubsequences: true) {
+                            appendPushLog(String(line))
+                        }
+                    }
+                    refreshGitInfo(for: entry, includeAPI: true)
+                    if pushResult.ok {
+                        endPushConsole(ok: true, summary: "✓ \(created.fullName) · \(L.text("githost.pushed"))")
+                    } else {
+                        endPushConsole(ok: false, summary: "✗ \(L.text("githost.push.failed"))")
+                    }
+                    return
                 }
-                var msg = L.text("githost.created") + ": \(created.fullName)"
-                if setRemote {
-                    msg += remoteSet ? " · \(remoteLabel)" : " · \(remoteLabel)?"
+                refreshGitInfo(for: entry, includeAPI: true)
+            }
+
+            // No push requested, or remote not set.
+            endPushConsole(
+                ok: true,
+                summary: existed
+                    ? "✓ \(L.text("githost.reused"))"
+                    : "✓ \(L.text("githost.created"))"
+            )
+        }
+    }
+
+    /// Push an already-linked entry to its Gitea/Forgejo remote.
+    /// Uses the existing host-matching remote name + URL; auth via
+    /// `http.extraHeader` (same `Authorization: token` scheme as the API),
+    /// leaving the configured remote URL clean.
+    func pushToRemote(for entry: PathEntry) {
+        guard let info = gitInfoCache[entry.id],
+              let hostID = info.matchedHostID,
+              let host = data.settings.gitHosts.first(where: { $0.id == hostID })
+        else {
+            showToast(localization.text("githost.push.no.link"))
+            return
+        }
+        guard let token = KeychainStore.loadToken(hostID: host.id), !token.isEmpty else {
+            showToast(localization.text("githost.error.token"))
+            return
+        }
+        let path = entry.path
+        let L = localization
+        let remoteName = info.hostRemoteName ?? "gitea"
+        let remoteURL = info.hostRemoteURL ?? ""
+        guard !path.isEmpty, !remoteURL.isEmpty else {
+            showToast(localization.text("githost.push.no.remote"))
+            return
+        }
+        // Redact token in logs.
+        let displayURL = remoteURL.replacingOccurrences(
+            of: "://[^@]+@",
+            with: "://***@",
+            options: .regularExpression
+        )
+        beginPushConsole(
+            title: "\(entry.name) → \(remoteName)",
+            firstLine: "host: \(host.name) (\(host.baseURL))"
+        )
+        appendPushLog("remote: \(remoteName) = \(displayURL)")
+        appendPushLog("path: \(path)")
+        if GitService.isPrivateOrLANHost(remoteURL) {
+            appendPushLog("proxy: bypassed (LAN/private host)")
+        }
+        let noCommitsMsg = L.text("githost.no.commits")
+        let notRepoMsg = L.text("git.card.not.repo")
+        let pushedMsg = L.text("githost.pushed")
+        let failedMsg = L.text("githost.push.failed")
+        let authHeader = "Authorization: token \(token)"
+        Task {
+            let precheck = await Task.detached(priority: .utility) { () -> (Bool, String) in
+                guard GitService.isRepository(at: path) else {
+                    return (false, notRepoMsg)
                 }
-                showToast(msg)
-            } catch {
-                showToast(error.localizedDescription)
+                guard GitService.hasCommits(at: path) else {
+                    return (false, noCommitsMsg)
+                }
+                let branch = GitService.currentBranch(at: path) ?? "HEAD"
+                return (true, branch)
+            }.value
+            if !precheck.0 {
+                appendPushLog(precheck.1)
+                endPushConsole(ok: false, summary: "✗ \(failedMsg)")
+                return
+            }
+            let branch = precheck.1
+            appendPushLog("branch: \(branch)")
+            appendPushLog("run: git -c credential.helper= -c http.extraHeader=\"Authorization: token ***\" push -u \(remoteName) \(branch)")
+            let pushResult = await Task.detached(priority: .utility) {
+                GitService.push(
+                    at: path,
+                    remote: remoteName,
+                    setUpstream: true,
+                    authHeader: authHeader
+                )
+            }.value
+            if !pushResult.message.isEmpty {
+                // Split multi-line git output into separate log lines.
+                for line in pushResult.message.split(separator: "\n", omittingEmptySubsequences: true) {
+                    appendPushLog(String(line))
+                }
+            }
+            refreshGitInfo(for: entry, includeAPI: true)
+            if pushResult.ok {
+                endPushConsole(ok: true, summary: "✓ \(pushedMsg)")
+            } else {
+                endPushConsole(ok: false, summary: "✗ \(failedMsg)")
             }
         }
+    }
+
+    func setIncludeInGitPage(entryID: UUID, _ value: Bool) {
+        mutate { data in
+            guard let idx = data.entries.firstIndex(where: { $0.id == entryID }) else { return }
+            data.entries[idx].includeInGitPage = value
+        }
+    }
+
+    /// Entries shown on the Git board: real repos and opted-in.
+    var gitPageEntries: [PathEntry] {
+        data.entries
+            .filter(\.appearsOnGitPage)
+            .sorted {
+                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
     }
 
     func updateSettings(_ transform: (inout AppSettings) -> Void) {
@@ -1027,7 +1243,7 @@ final class AppStore: ObservableObject {
     func setMainContentMode(_ mode: MainContentMode) {
         mainContentMode = mode
         if mode == .git {
-            refreshAllGitInfo(includeAPI: false)
+            refreshAllGitInfo(includeAPI: hasGitHosts)
         }
     }
 
@@ -1045,7 +1261,10 @@ final class AppStore: ObservableObject {
         let path = entry.path
         let id = entry.id
         let hosts = data.settings.gitHosts
-        var pending = gitInfoCache[id] ?? GitInfo()
+        // Capture cached API-side fields so a local-only refresh doesn't wipe
+        // the Gitea/Forgejo status that was fetched during create/push/sync.
+        let cachedAPI = gitInfoCache[id]
+        var pending = cachedAPI ?? GitInfo()
         pending.isSyncing = true
         gitInfoCache[id] = pending
 
@@ -1064,6 +1283,15 @@ final class AppStore: ObservableObject {
                 lastLocalSync: Date(),
                 isSyncing: includeAPI
             )
+            // Preserve API-side fields across a local-only refresh so the card
+            // keeps showing the linked Gitea repo (name/visibility/web URL).
+            info.apiFullName = cachedAPI?.apiFullName
+            info.apiPrivate = cachedAPI?.apiPrivate
+            info.apiEmpty = cachedAPI?.apiEmpty
+            info.apiDefaultBranch = cachedAPI?.apiDefaultBranch
+            info.apiHTMLURL = cachedAPI?.apiHTMLURL
+            info.apiError = cachedAPI?.apiError
+            info.lastAPISync = cachedAPI?.lastAPISync
 
             if let parsed = GitService.parseRemoteURL(local.remote) {
                 info.remoteOwner = parsed.owner
@@ -1071,11 +1299,36 @@ final class AppStore: ObservableObject {
                 if let matched = GitService.matchGitHost(remoteURL: local.remote, hosts: hosts) {
                     info.matchedHostID = matched.id
                     info.provider = matched.kind == .forgejo ? .forgejo : .gitea
+                    info.hostRemoteName = "origin"
+                    info.hostRemoteURL = local.remote
                 } else {
                     info.provider = parsed.provider
                 }
             } else {
                 info.provider = .none
+            }
+
+            // `inspect` only reads `origin`; many Gitea repos use a `gitea`/`forgejo`
+            // remote instead. Scan all remotes so the card detects the link and the
+            // push action can reuse the existing remote (no needless recreate).
+            if info.matchedHostID == nil, local.isRepository {
+                for remote in GitService.allRemotes(at: path) {
+                    if let matched = GitService.matchGitHost(remoteURL: remote.url, hosts: hosts) {
+                        if let parsed = GitService.parseRemoteURL(remote.url) {
+                            info.remoteOwner = parsed.owner
+                            info.remoteRepo = parsed.repo
+                        }
+                        info.matchedHostID = matched.id
+                        info.provider = matched.kind == .forgejo ? .forgejo : .gitea
+                        info.hostRemoteName = remote.name
+                        info.hostRemoteURL = remote.url
+                        // Surface the host remote URL when origin is absent.
+                        if info.remote == nil || info.remote?.isEmpty == true {
+                            info.remote = remote.url
+                        }
+                        break
+                    }
+                }
             }
 
             gitInfoCache[id] = info
@@ -1175,14 +1428,60 @@ final class AppStore: ObservableObject {
     }
 
     func showToast(_ message: String) {
+        showToast(message, duration: 2.0)
+    }
+
+    func showToast(_ message: String, duration: TimeInterval) {
         toastMessage = message
+        let token = message
         Task {
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-            if toastMessage == message {
+            try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+            if toastMessage == token {
                 toastMessage = nil
             }
         }
     }
+
+    // MARK: - Push console
+
+    func beginPushConsole(title: String, firstLine: String? = nil) {
+        var state = PushConsoleState()
+        state.running = true
+        state.title = title
+        state.visible = true
+        if let firstLine { state.lines = [firstLine] }
+        pushConsole = state
+    }
+
+    func appendPushLog(_ line: String) {
+        var state = pushConsole
+        let stamp = Self.logTimestamp.string(from: Date())
+        state.lines.append("[\(stamp)] \(line)")
+        pushConsole = state
+    }
+
+    func endPushConsole(ok: Bool, summary: String? = nil) {
+        var state = pushConsole
+        state.running = false
+        state.ok = ok
+        if let summary { state.lines.append(summary) }
+        pushConsole = state
+    }
+
+    func dismissPushConsole() {
+        guard !pushConsole.running else { return }
+        pushConsole.visible = false
+    }
+
+    func clearPushConsole() {
+        pushConsole = PushConsoleState()
+    }
+
+    private static let logTimestamp: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss"
+        return f
+    }()
 
     /// Terminal / herdr launch: bump shared counter + last opened.
     private func recordLaunch(entryID: UUID) {

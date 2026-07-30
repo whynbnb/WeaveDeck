@@ -64,6 +64,9 @@ struct GitManagementView: View {
                                 onCreateRemote: {
                                     createRemoteFor = entry
                                 },
+                                onPushRemote: {
+                                    store.pushToRemote(for: entry)
+                                },
                                 onOpenLibrary: {
                                     store.openInLibrary(entry.id)
                                 },
@@ -87,7 +90,7 @@ struct GitManagementView: View {
         }
         .onAppear {
             if store.gitInfoCache.isEmpty {
-                store.refreshAllGitInfo(includeAPI: false)
+                store.refreshAllGitInfo(includeAPI: store.hasGitHosts)
             }
         }
     }
@@ -138,16 +141,13 @@ struct GitManagementView: View {
     }
 
     private var visibleEntries: [PathEntry] {
-        let base = store.data.entries.sorted {
-            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-        }
+        // Base: only real git repos that opted into the Git page (workspaces default off).
+        let base = store.gitPageEntries
         return base.filter { entry in
             let info = store.gitInfoCache[entry.id]
             switch filter {
-            case .all:
+            case .all, .repos:
                 return true
-            case .repos:
-                return entry.isGitRepository || (info?.isRepository == true)
             case .dirty:
                 return (info?.dirtyCount ?? 0) > 0
             case .github:
@@ -156,9 +156,8 @@ struct GitManagementView: View {
                 return info?.provider == .gitea
                     || info?.provider == .forgejo
                     || info?.matchedHostID != nil
-                    || store.hasGitHosts
             case .noRemote:
-                return entry.isGitRepository && (info?.remote == nil || info?.remote?.isEmpty == true)
+                return info?.remote == nil || info?.remote?.isEmpty == true
             }
         }
     }
@@ -172,6 +171,7 @@ private struct GitRepoCard: View {
     let onRefreshLocal: () -> Void
     let onSyncAPI: () -> Void
     let onCreateRemote: () -> Void
+    let onPushRemote: () -> Void
     let onOpenLibrary: () -> Void
     let onOpenRemoteWeb: (String) -> Void
 
@@ -213,6 +213,13 @@ private struct GitRepoCard: View {
     private var canSyncAPI: Bool {
         guard let info else { return false }
         return info.matchedHostID != nil || info.provider == .gitea || info.provider == .forgejo
+    }
+
+    /// A host-matching remote (origin or gitea/forgejo) is already configured.
+    private var isLinkedToHost: Bool {
+        guard let info else { return false }
+        return info.matchedHostID != nil
+            && !(info.hostRemoteURL?.isEmpty ?? true)
     }
 
     var body: some View {
@@ -381,11 +388,17 @@ private struct GitRepoCard: View {
                     .controlSize(.small)
             }
             Spacer(minLength: 4)
-            // Parallel: create on Gitea/Forgejo even if origin is already GitHub.
+            // Already linked → push (no re-create). Otherwise → create remote repo.
             if store.hasGitHosts {
-                Button(store.localization.text("action.create.remote"), action: onCreateRemote)
-                    .controlSize(.small)
-                    .buttonStyle(.borderedProminent)
+                if isLinkedToHost {
+                    Button(store.localization.text("git.action.push.remote"), action: onPushRemote)
+                        .controlSize(.small)
+                        .buttonStyle(.borderedProminent)
+                } else {
+                    Button(store.localization.text("action.create.remote"), action: onCreateRemote)
+                        .controlSize(.small)
+                        .buttonStyle(.borderedProminent)
+                }
             }
         }
     }

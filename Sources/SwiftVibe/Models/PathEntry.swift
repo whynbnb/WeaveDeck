@@ -32,6 +32,8 @@ struct PathEntry: Identifiable, Codable, Hashable {
     var createdAt: Date
     /// Shared count for terminal + herdr launches.
     var launchCount: Int
+    /// Appear on the Git board. Workspace defaults false (container of projects).
+    var includeInGitPage: Bool
 
     init(
         id: UUID = UUID(),
@@ -42,7 +44,8 @@ struct PathEntry: Identifiable, Codable, Hashable {
         notes: String = "",
         lastOpenedAt: Date? = nil,
         createdAt: Date = Date(),
-        launchCount: Int = 0
+        launchCount: Int = 0,
+        includeInGitPage: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -53,10 +56,11 @@ struct PathEntry: Identifiable, Codable, Hashable {
         self.lastOpenedAt = lastOpenedAt
         self.createdAt = createdAt
         self.launchCount = launchCount
+        self.includeInGitPage = includeInGitPage ?? (kind != .workspace)
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, path, kind, tags, notes, lastOpenedAt, createdAt, launchCount
+        case id, name, path, kind, tags, notes, lastOpenedAt, createdAt, launchCount, includeInGitPage
     }
 
     init(from decoder: Decoder) throws {
@@ -70,6 +74,14 @@ struct PathEntry: Identifiable, Codable, Hashable {
         lastOpenedAt = try c.decodeIfPresent(Date.self, forKey: .lastOpenedAt)
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         launchCount = try c.decodeIfPresent(Int.self, forKey: .launchCount) ?? 0
+        // Legacy: projects on Git board by default; workspaces off.
+        includeInGitPage = try c.decodeIfPresent(Bool.self, forKey: .includeInGitPage)
+            ?? (kind != .workspace)
+    }
+
+    /// Eligible for the Git management page.
+    var appearsOnGitPage: Bool {
+        isGitRepository && includeInGitPage
     }
 
     var exists: Bool {

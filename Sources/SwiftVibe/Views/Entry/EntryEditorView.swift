@@ -26,6 +26,7 @@ struct EntryEditorView: View {
     @State private var kind: PathKind
     @State private var tags: [String]
     @State private var notes: String
+    @State private var includeInGitPage: Bool
 
     private var isEditing: Bool {
         if case .edit = mode { return true }
@@ -45,21 +46,27 @@ struct EntryEditorView: View {
             _kind = State(initialValue: entry.kind)
             _tags = State(initialValue: entry.tags)
             _notes = State(initialValue: entry.notes)
+            _includeInGitPage = State(initialValue: entry.includeInGitPage)
         case .add(let draft):
             if let draft {
                 _name = State(initialValue: draft.name)
                 _path = State(initialValue: draft.path)
                 _kind = State(initialValue: draft.kind)
                 _tags = State(initialValue: draft.tags)
+                _includeInGitPage = State(
+                    initialValue: draft.includeInGitPage ?? (draft.kind != .workspace)
+                )
             } else {
+                let k = selectedKind ?? .project
                 _name = State(initialValue: "")
                 _path = State(initialValue: "")
-                _kind = State(initialValue: selectedKind ?? .project)
+                _kind = State(initialValue: k)
                 if let selectedTag {
                     _tags = State(initialValue: [selectedTag])
                 } else {
                     _tags = State(initialValue: [])
                 }
+                _includeInGitPage = State(initialValue: k != .workspace)
             }
             _notes = State(initialValue: "")
         }
@@ -112,6 +119,21 @@ struct EntryEditorView: View {
                         RoundedRectangle(cornerRadius: 6)
                             .stroke(Color.secondary.opacity(0.25))
                     )
+            }
+
+            Toggle(isOn: $includeInGitPage) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(store.localization.text("field.include.git.page"))
+                    Text(store.localization.text("field.include.git.page.hint"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .onChange(of: kind) { newKind in
+                // Only auto-adjust when adding; editing keeps user choice unless kind flips to workspace.
+                if !isEditing {
+                    includeInGitPage = newKind != .workspace
+                }
             }
 
             HStack {
@@ -167,6 +189,7 @@ struct EntryEditorView: View {
             existing.kind = kind
             existing.tags = cleanTags
             existing.notes = notes
+            existing.includeInGitPage = includeInGitPage
             store.updateEntry(existing)
         case .add:
             store.addEntry(
@@ -175,7 +198,8 @@ struct EntryEditorView: View {
                     path: path,
                     kind: kind,
                     tags: cleanTags,
-                    notes: notes
+                    notes: notes,
+                    includeInGitPage: includeInGitPage
                 )
             )
         }

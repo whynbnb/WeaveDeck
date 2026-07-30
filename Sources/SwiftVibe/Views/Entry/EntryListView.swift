@@ -61,6 +61,20 @@ struct EntryListView: View {
                                         createRemoteFor = entry
                                     }
                                 }
+                                if entry.isGitRepository {
+                                    Button {
+                                        store.setIncludeInGitPage(
+                                            entryID: entry.id,
+                                            !entry.includeInGitPage
+                                        )
+                                    } label: {
+                                        Text(
+                                            entry.includeInGitPage
+                                                ? store.localization.text("action.hide.git.page")
+                                                : store.localization.text("action.show.git.page")
+                                        )
+                                    }
+                                }
                                 Divider()
                                 Button(store.localization.text("action.edit")) {
                                     editor = .edit(entry)

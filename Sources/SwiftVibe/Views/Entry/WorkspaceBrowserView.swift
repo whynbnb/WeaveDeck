@@ -93,7 +93,12 @@ struct WorkspaceBrowserView: View {
                     .contextMenu {
                         if node.isDirectory {
                             Button(store.localization.text("workspace.action.add.library")) {
-                                store.beginAddEntry(path: node.path)
+                                // Subfolders of a workspace: project by default, off Git board unless toggled.
+                                store.beginAddEntry(
+                                    path: node.path,
+                                    kind: .project,
+                                    includeInGitPage: false
+                                )
                             }
                             if store.isHerdrActive {
                                 Button(store.localization.text("action.open.herdr")) {
