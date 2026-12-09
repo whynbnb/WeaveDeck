@@ -67,7 +67,7 @@ chmod +x "$MACOS_DIR/$PRODUCT"
   "CFBundleShortVersionString": "1.0.0",
   "CFBundleVersion": "1",
   "LSApplicationCategoryType": "public.app-category.developer-tools",
-  "LSMinimumSystemVersion": "13.0",
+  "LSMinimumSystemVersion": "15.0",
   "LSUIElement": false,
   "NSAppleEventsUsageDescription": "SwiftVibe needs Apple Events to open projects in Terminal and iTerm.",
   "NSHighResolutionCapable": true,

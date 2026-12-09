@@ -39,13 +39,15 @@ struct EntryListView: View {
                     actionTitle: hasActiveQuery
                         ? store.localization.text("filter.clear")
                         : nil,
-                    action: hasActiveQuery ? clearFilters : nil
+                    action: hasActiveQuery
+                        ? { clearFilters() }
+                        : nil
                 )
             } else {
                 entryList
             }
         }
-        .onChange(of: store.entryFilter) { _ in
+        .onChange(of: store.entryFilter) {
             store.prepareGitInfoForFilter()
         }
         .sheet(item: $createRemoteFor) { entry in

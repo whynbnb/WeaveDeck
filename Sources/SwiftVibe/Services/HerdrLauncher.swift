@@ -133,8 +133,10 @@ enum HerdrLauncher {
         open.standardError = FileHandle.nullDevice
         try? open.run()
 
-        // 2) AppKit on main (after menu tracking ends).
-        let work = {
+        // 2) AppKit on main (after menu tracking ends). A main-actor task
+        // keeps AppKit access isolated while still deferring past the menu.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(120))
             let apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
             guard let app = apps.first(where: { !$0.isTerminated }) else { return }
             app.unhide()
@@ -149,12 +151,6 @@ enum HerdrLauncher {
                 config.activates = true
                 NSWorkspace.shared.openApplication(at: url, configuration: config, completionHandler: nil)
             }
-        }
-        if Thread.isMainThread {
-            // Defer past current event / menu teardown.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
-        } else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
         }
         return true
     }

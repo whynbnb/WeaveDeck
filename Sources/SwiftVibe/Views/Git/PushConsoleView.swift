@@ -99,7 +99,7 @@ struct PushConsoleView: View {
                 .padding(10)
             }
             .background(Color(nsColor: .textBackgroundColor).opacity(0.5))
-            .onChange(of: state.lines.count) { _ in
+            .onChange(of: state.lines.count) {
                 withAnimation(.easeOut(duration: 0.12)) {
                     proxy.scrollTo(state.lines.count - 1, anchor: .bottom)
                 }

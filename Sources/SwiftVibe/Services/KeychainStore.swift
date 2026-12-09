@@ -1,4 +1,5 @@
 import Foundation
+import LocalAuthentication
 import Security
 
 /// Git host access tokens.
@@ -12,7 +13,7 @@ enum KeychainStore {
         "com.swiftvibe.app.git-host-token"
     ]
 
-    private static var memory: [String: String] = [:]
+    private nonisolated(unsafe) static var memory: [String: String] = [:]
     private static let lock = NSLock()
 
     private static var fileURL: URL {
@@ -158,7 +159,9 @@ enum KeychainStore {
         ]
         // Avoid hanging the UI on "enter password to allow access".
         if !allowUI {
-            query[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUIFail
+            let context = LAContext()
+            context.interactionNotAllowed = true
+            query[kSecUseAuthenticationContext as String] = context
         }
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)

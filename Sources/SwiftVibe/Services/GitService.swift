@@ -221,13 +221,10 @@ enum GitService {
         let stderr = Pipe()
         process.standardError = stderr
 
-        var stderrData = Data()
-        let drainLock = NSLock()
+        let stderrBox = LockedData()
         let drainThread = Thread {
             let chunk = stderr.fileHandleForReading.readDataToEndOfFile()
-            drainLock.lock()
-            stderrData.append(chunk)
-            drainLock.unlock()
+            stderrBox.append(chunk)
         }
         drainThread.start()
 
@@ -250,11 +247,7 @@ enum GitService {
         drainThread.cancel()
 
         let timedOut = process.isRunning
-        let err = { () -> String in
-            drainLock.lock()
-            defer { drainLock.unlock() }
-            return String(data: stderrData, encoding: .utf8) ?? ""
-        }()
+        let err = stderrBox.string()
         let combined = err.trimmingCharacters(in: .whitespacesAndNewlines)
         let remoteURL = GitService.remoteURL(at: path, name: remoteName)
         NSLog("[SwiftVibe] git push path=\(path) remote=\(remoteName) branch=\(branchName) url=\(remoteURL ?? "?") exit=\(process.terminationStatus) timedOut=\(timedOut) stderr=\(combined)")
@@ -501,5 +494,24 @@ enum GitService {
             return false
         }
         return process.terminationStatus == 0
+    }
+}
+
+/// Lock-protected byte buffer used while draining a child process pipe from a
+/// background thread.
+private final class LockedData: @unchecked Sendable {
+    private let lock = NSLock()
+    private var data = Data()
+
+    func append(_ chunk: Data) {
+        lock.lock()
+        data.append(chunk)
+        lock.unlock()
+    }
+
+    func string() -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        return String(data: data, encoding: .utf8) ?? ""
     }
 }

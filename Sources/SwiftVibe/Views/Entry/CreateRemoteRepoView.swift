@@ -33,7 +33,7 @@ struct CreateRemoteRepoView: View {
                         Text("\(host.name) (\(host.kind.displayName))").tag(Optional(host.id))
                     }
                 }
-                .onChange(of: hostID) { newID in
+                .onChange(of: hostID) { _, newID in
                     if let host = store.data.settings.gitHosts.first(where: { $0.id == newID }) {
                         owner = host.defaultOwner
                         applyDefaultRemoteName(for: host)
@@ -98,7 +98,7 @@ struct CreateRemoteRepoView: View {
                 applyDefaultRemoteName(for: host)
             }
         }
-        .onChange(of: setRemote) { enabled in
+        .onChange(of: setRemote) { _, enabled in
             if !enabled { pushAfterCreate = false }
         }
     }
