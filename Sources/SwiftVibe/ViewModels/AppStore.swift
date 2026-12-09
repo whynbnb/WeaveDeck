@@ -184,6 +184,9 @@ final class AppStore: ObservableObject {
         var status: String?
         var remote: String?
         var lastCommit: String?
+        var lastCommitHash: String?
+        var lastCommitSubject: String?
+        var lastCommitDate: Date?
         var dirtyCount: Int?
         var provider: GitRemoteProvider = .none
         var hostLinks: [HostLink] = []
@@ -1787,6 +1790,9 @@ final class AppStore: ObservableObject {
                 status: local.status,
                 remote: local.remote,
                 lastCommit: local.lastCommit,
+                lastCommitHash: local.lastCommitHash,
+                lastCommitSubject: local.lastCommitSubject,
+                lastCommitDate: local.lastCommitDate,
                 dirtyCount: local.dirtyCount,
                 lastLocalSync: Date(),
                 isSyncing: includeAPI

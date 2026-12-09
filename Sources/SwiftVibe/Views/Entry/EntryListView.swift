@@ -93,31 +93,13 @@ struct EntryListView: View {
 
     /// Compact filter bar above the list: active scope + advanced filters/sort.
     private var filterBar: some View {
-        HStack(spacing: 10) {
-            if let folder = store.activeScanFolder {
-                Label(folder.name, systemImage: "folder.badge.gearshape")
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(1)
-                Button {
-                    store.rescan(folderID: folder.id)
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .buttonStyle(.borderless)
-                .help(store.localization.text("scan.rescan"))
-            } else if let group = store.activeGroup {
-                Label(group.name, systemImage: "square.stack.3d.up")
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(1)
-            } else {
-                Label(
-                    store.localization.text("nav.library"),
-                    systemImage: "books.vertical"
-                )
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            }
+        HStack(spacing: 8) {
+            scopeLabel
+
+            Text("\(store.filteredEntries.count)")
+                .font(.caption2.weight(.medium))
+                .monospacedDigit()
+                .foregroundStyle(.tertiary)
 
             Spacer(minLength: 0)
 
@@ -130,10 +112,27 @@ struct EntryListView: View {
             Button {
                 showFilter.toggle()
             } label: {
-                Label(filterLabel, systemImage: "line.3.horizontal.decrease.circle")
-                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    Image(systemName: "line.3.horizontal.decrease")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text(filterLabel)
+                        .lineLimit(1)
+                }
+                .font(.system(size: 11, weight: .medium))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(
+                    Capsule().fill(
+                        store.entryFilter.isActive
+                            ? Color.accentColor.opacity(0.15)
+                            : Color.primary.opacity(0.05)
+                    )
+                )
+                .foregroundStyle(
+                    store.entryFilter.isActive ? Color.accentColor : Color.secondary
+                )
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .popover(isPresented: $showFilter, arrowEdge: .bottom) {
                 AdvancedFilterView()
                     .environmentObject(store)
@@ -144,9 +143,10 @@ struct EntryListView: View {
                     store.resetEntryFilter()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .help(store.localization.text("filter.clear"))
             }
 
@@ -167,14 +167,61 @@ struct EntryListView: View {
                 }
             } label: {
                 Image(systemName: "arrow.up.arrow.down")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
             .help(store.localization.text("filter.sort"))
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-        .background(Color.primary.opacity(0.035))
+        .padding(.vertical, 8)
+        .background(Color.primary.opacity(0.025))
+    }
+
+    @ViewBuilder
+    private var scopeLabel: some View {
+        if let folder = store.activeScanFolder {
+            Label {
+                Text(folder.name)
+                    .font(.system(size: 11, weight: .semibold))
+                    .lineLimit(1)
+            } icon: {
+                Image(systemName: "folder.badge.gearshape")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.orange)
+            }
+            Button {
+                store.rescan(folderID: folder.id)
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(store.localization.text("scan.rescan"))
+        } else if let group = store.activeGroup {
+            Label {
+                Text(group.name)
+                    .font(.system(size: 11, weight: .semibold))
+                    .lineLimit(1)
+            } icon: {
+                Image(systemName: "square.stack.3d.up.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.teal)
+            }
+        } else {
+            Label {
+                Text(store.localization.text("nav.library"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .lineLimit(1)
+            } icon: {
+                Image(systemName: "books.vertical.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.blue)
+            }
+            .foregroundStyle(.secondary)
+        }
     }
 
     private var filterLabel: String {
@@ -292,36 +339,32 @@ private struct EntryRow: View {
     let entry: PathEntry
     let onOpen: () -> Void
 
+    @State private var isHovering = false
+
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            Image(systemName: "folder")
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .frame(width: 18, alignment: .center)
+            ProjectIconTile(seed: entry.path, size: 30)
 
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    if entry.isFavorite {
-                        Image(systemName: "star.fill")
-                            .font(.caption2)
-                            .foregroundStyle(.yellow)
-                            .layoutPriority(1)
-                    }
-
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
                     Text(entry.name)
-                        .font(.body.weight(.medium))
+                        .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .layoutPriority(1)
+
+                    if entry.isFavorite {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 9))
+                            .foregroundStyle(.yellow)
+                            .layoutPriority(1)
+                    }
 
                     if !entry.tags.isEmpty {
                         // Tags degrade gracefully when space is tight: show up
                         // to 2, then 1, then none. Full tags remain in the detail
                         // view regardless. fixedSize prevents them from
                         // compressing — they either render fully or are omitted.
-                        // EmptyView (not Color.clear) as the final fallback so the
-                        // wrapper reports a clean zero without a 0x0 frame that
-                        // confused the List's row-height estimate on insert.
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 4) {
                                 ForEach(entry.tags.prefix(2), id: \.self) { tag in
@@ -340,13 +383,8 @@ private struct EntryRow: View {
                     }
                 }
 
-                // Always render the path line, using a space placeholder when
-                // empty. Gating this with `if !entry.path.isEmpty` collapsed the
-                // row to a single line (~30pt vs ~37pt), which read as a
-                // "half-height" new row. Reserving the line keeps every row a
-                // consistent two-line height.
                 Text(entry.path.isEmpty ? " " : entry.displayPath)
-                    .font(.caption)
+                    .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -354,36 +392,47 @@ private struct EntryRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             HStack(spacing: 0) {
-                actionButton("terminal", help: "action.open.terminal") {
+                IconActionButton(
+                    systemImage: "terminal",
+                    help: store.localization.text("action.open.terminal"),
+                    tint: .secondary,
+                    size: 24
+                ) {
                     store.openEntry(entry)
                 }
                 if store.isHerdrActive {
-                    actionButton("rectangle.split.3x1", help: "action.open.herdr") {
+                    IconActionButton(
+                        systemImage: "rectangle.split.3x1",
+                        help: store.localization.text("action.open.herdr"),
+                        tint: .secondary,
+                        size: 24
+                    ) {
                         store.openInHerdr(entry)
                     }
                 }
                 if !store.availableEditors.isEmpty {
-                    actionButton("chevron.left.forwardslash.chevron.right", help: "action.open.editor") {
+                    IconActionButton(
+                        systemImage: "chevron.left.forwardslash.chevron.right",
+                        help: store.localization.text("action.open.editor"),
+                        tint: .secondary,
+                        size: 24
+                    ) {
                         store.openInEditor(entry)
                     }
                 }
             }
+            .foregroundStyle(.secondary)
+            .opacity(isHovering ? 1 : 0)
+            .allowsHitTesting(isHovering)
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 4)
         .contentShape(Rectangle())
-        .simultaneousGesture(TapGesture(count: 2).onEnded { onOpen() })
-    }
-
-    private func actionButton(_ icon: String, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .frame(width: 24, height: 24)
-                .contentShape(Rectangle())
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.12)) {
+                isHovering = hovering
+            }
         }
-        .buttonStyle(.borderless)
-        .help(store.localization.text(help))
+        .simultaneousGesture(TapGesture(count: 2).onEnded { onOpen() })
     }
 }
 

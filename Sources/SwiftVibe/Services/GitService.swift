@@ -7,6 +7,9 @@ struct GitRepoInfo: Equatable {
     var remote: String?
     var lastCommit: String?
     var dirtyCount: Int?
+    var lastCommitHash: String?
+    var lastCommitSubject: String?
+    var lastCommitDate: Date?
     var tags: [GitTagSummary] = []
 }
 
@@ -291,18 +294,35 @@ enum GitService {
             return dirtyCount == 0 ? "clean" : "\(dirtyCount) changes"
         }()
         let remote = run(arguments: ["-C", path, "remote", "get-url", "origin"], timeout: 2)
-        let lastCommit = run(
-            arguments: ["-C", path, "log", "-1", "--pretty=format:%h %s (%cr)"],
+
+        var lastCommitHash: String?
+        var lastCommitSubject: String?
+        var lastCommitDate: Date?
+        if let commit = run(
+            arguments: ["-C", path, "log", "-1", "--pretty=format:%h%x09%s%x09%ct"],
             timeout: 2
-        )
+        ), !commit.isEmpty {
+            let parts = commit.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
+            lastCommitHash = parts.first.map(String.init)
+            if parts.count > 1 { lastCommitSubject = String(parts[1]) }
+            if parts.count > 2 {
+                lastCommitDate = Double(parts[2]).map { Date(timeIntervalSince1970: $0) }
+            }
+        }
+        let lastCommit = [lastCommitHash, lastCommitSubject]
+            .compactMap { $0 }
+            .joined(separator: " ")
 
         return GitRepoInfo(
             isRepository: true,
             branch: branch,
             status: status,
             remote: remote,
-            lastCommit: lastCommit,
+            lastCommit: lastCommit.isEmpty ? nil : lastCommit,
             dirtyCount: dirtyCount,
+            lastCommitHash: lastCommitHash,
+            lastCommitSubject: lastCommitSubject,
+            lastCommitDate: lastCommitDate,
             tags: tags(at: path)
         )
     }

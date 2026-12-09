@@ -149,6 +149,7 @@ var body: some View {
                 FilterRow(
                     title: store.localization.text("nav.library"),
                     systemImage: "books.vertical",
+                    tint: .blue,
                     count: store.data.entries.count,
                     isSelected: store.mainContentMode == .library && store.libraryScope == .all
                 ) {
@@ -158,6 +159,7 @@ var body: some View {
                 FilterRow(
                     title: store.localization.text("nav.favorites"),
                     systemImage: "star",
+                    tint: .yellow,
                     count: store.favoriteEntries.count,
                     isSelected: store.mainContentMode == .library && store.libraryScope == .favorites
                 ) {
@@ -167,6 +169,7 @@ var body: some View {
                 FilterRow(
                     title: store.localization.text("nav.git"),
                     systemImage: "arrow.triangle.branch",
+                    tint: .purple,
                     count: store.gitPageEntries.count,
                     isSelected: store.mainContentMode == .git
                 ) {
@@ -179,6 +182,7 @@ var body: some View {
                     FilterRow(
                         title: group.name,
                         systemImage: "square.stack.3d.up",
+                        tint: .teal,
                         count: store.entryCount(in: group),
                         isSelected: store.mainContentMode == .library
                             && store.libraryScope == .group(group.id)
@@ -216,6 +220,7 @@ var body: some View {
                     FilterRow(
                         title: folder.name,
                         systemImage: "folder.badge.gearshape",
+                        tint: .orange,
                         count: store.entryCount(inFolder: folder),
                         isSelected: store.mainContentMode == .library
                             && store.libraryScope == .folder(folder.id)
@@ -386,23 +391,30 @@ var body: some View {
 private struct FilterRow: View {
     let title: String
     let systemImage: String
+    var tint: Color = .accentColor
     let count: Int
     let isSelected: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+            HStack(spacing: 8) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(tint)
+                    .frame(width: 18, alignment: .center)
+                Text(title)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .badge(count)
         .listRowBackground(
             Group {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(Color.accentColor.opacity(0.2))
                         .padding(.horizontal, 4)
                 }

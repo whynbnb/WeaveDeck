@@ -489,6 +489,22 @@ final class LocalizationStore: ObservableObject {
             "status.remote": ["en": "Remote", "zh-Hans": "远程"],
             "status.last.commit": ["en": "Last Commit", "zh-Hans": "最近提交"],
             "status.tags": ["en": "Tags", "zh-Hans": "标签"],
+            "status.clean": ["en": "Clean", "zh-Hans": "干净"],
+            "status.changes": ["en": "{n} changes", "zh-Hans": "{n} 处改动"],
+            "detail.tags.order": ["en": "Newest first", "zh-Hans": "按时间倒序"],
+            "detail.tags.all": ["en": "All", "zh-Hans": "全部"],
+            "detail.tags.all.hint": [
+                "en": "Show every tag",
+                "zh-Hans": "查看完整标签列表"
+            ],
+            "detail.usage": ["en": "Usage", "zh-Hans": "使用信息"],
+            "detail.added": ["en": "Added", "zh-Hans": "添加时间"],
+            "detail.last.opened": ["en": "Last opened", "zh-Hans": "最近打开"],
+            "detail.never": ["en": "Never", "zh-Hans": "从未"],
+            "detail.launch.count": ["en": "Launches", "zh-Hans": "启动次数"],
+            "detail.git.page": ["en": "Git page", "zh-Hans": "Git 页面"],
+            "detail.shown": ["en": "Shown", "zh-Hans": "显示"],
+            "detail.hidden": ["en": "Hidden", "zh-Hans": "隐藏"],
             "status.working.tree": ["en": "Working Tree", "zh-Hans": "工作区状态"]
         ]
 
@@ -497,6 +513,36 @@ final class LocalizationStore: ObservableObject {
             return value
         }
         return table[key]?["en"] ?? key
+    }
+
+    /// Locale matching the app language, so dates read in the same language as
+    /// the rest of the UI rather than the system locale.
+    var locale: Locale {
+        switch language {
+        case .english: return Locale(identifier: "en_US")
+        case .chinese: return Locale(identifier: "zh_Hans_CN")
+        case .system:
+            // The packaged app only declares English in Info.plist, so
+            // Locale.current can be en_<region> even when the user prefers
+            // Chinese. Mirror the language resolution used for strings.
+            if let preferred = Locale.preferredLanguages.first {
+                return Locale(identifier: preferred)
+            }
+            return Locale.current
+        }
+    }
+
+    func relativeDate(_ date: Date) -> String {
+        date.formatted(.relative(presentation: .named).locale(locale))
+    }
+
+    func fullDate(_ date: Date) -> String {
+        date.formatted(
+            Date.FormatStyle()
+                .year().month().day()
+                .hour().minute()
+                .locale(locale)
+        )
     }
 
     private func resolvedLanguageCode() -> String {

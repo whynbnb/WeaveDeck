@@ -176,6 +176,14 @@ private struct GitRepoCard: View {
         info?.isRepository == true || entry.isGitRepository
     }
 
+    private var lastCommitText: String {
+        guard let info, let lastCommit = info.lastCommit, !lastCommit.isEmpty else {
+            return "—"
+        }
+        guard let date = info.lastCommitDate else { return lastCommit }
+        return "\(lastCommit) · \(store.localization.relativeDate(date))"
+    }
+
     private var badges: [String] {
         var keys: [String] = []
         if !isRepo {
@@ -286,7 +294,7 @@ private struct GitRepoCard: View {
             }
             row(
                 store.localization.text("status.last.commit"),
-                (info?.lastCommit?.isEmpty == false ? info!.lastCommit! : "—")
+                lastCommitText
             )
             if let t = info?.lastLocalSync {
                 Text("\(store.localization.text("git.card.local.sync")) · \(t.formatted(date: .omitted, time: .shortened))")
