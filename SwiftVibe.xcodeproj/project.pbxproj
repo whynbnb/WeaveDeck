@@ -32,6 +32,7 @@
 		A2C3A5FB05581DF478599CF9 /* TagEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD56D7848CBB74E4E353EA53 /* TagEditorView.swift */; };
 		A315995E996D7F7451DF5647 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E113FFFACC2BCE5B9193D36 /* MainWindowView.swift */; };
 		AAFDA5A2EB5461EC84573CD8 /* LocalizationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3D028F9C4B7FEA249248C2E /* LocalizationStore.swift */; };
+		ADE6088B74FD25605E2790DB /* AdvancedFilterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 610AE7063A81DA03306B9A88 /* AdvancedFilterView.swift */; };
 		B0EB6D2A0E72EC0727D59BF7 /* StatusItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE9B74120AE6EEA0B208F360 /* StatusItemController.swift */; };
 		B551BD3723FADAE8B2152CA4 /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E8FABFF221BF7C3C2F9053E /* MenuBarView.swift */; };
 		C51C1CB57BE3551BBFCE5995 /* CreateRemoteRepoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A3EDF4BE649F55B192D0226 /* CreateRemoteRepoView.swift */; };
@@ -67,6 +68,7 @@
 		55B03F831AB643CE79760042 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		5638BECDBA73DBFC23CF579A /* SwiftVibe.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftVibe.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5FCEF3B0F4E9CDCC59C5139D /* EditorApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorApp.swift; sourceTree = "<group>"; };
+		610AE7063A81DA03306B9A88 /* AdvancedFilterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdvancedFilterView.swift; sourceTree = "<group>"; };
 		61F3BB981BF5147160008B74 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		64ED67111D9EDE7B56B01424 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		6C0DF39F320042464E1A8F34 /* TerminalApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalApp.swift; sourceTree = "<group>"; };
@@ -163,6 +165,7 @@
 		59E1BE6674DB20C106D0AA4B /* Entry */ = {
 			isa = PBXGroup;
 			children = (
+				610AE7063A81DA03306B9A88 /* AdvancedFilterView.swift */,
 				8A3EDF4BE649F55B192D0226 /* CreateRemoteRepoView.swift */,
 				AD3262F5150D784645FFF61F /* EntryDetailView.swift */,
 				87B05140AA85CB28B8A559A0 /* EntryEditorView.swift */,
@@ -308,6 +311,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				ADE6088B74FD25605E2790DB /* AdvancedFilterView.swift in Sources */,
 				5864F7FFA64486F6CFC01E06 /* AppData.swift in Sources */,
 				9DD453378DFB06B5C519E2DA /* AppDelegate.swift in Sources */,
 				6C60DA77D79CCFECD8E44DAB /* AppSettings.swift in Sources */,

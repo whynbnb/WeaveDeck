@@ -2,10 +2,108 @@ import AppKit
 import Foundation
 import SwiftUI
 
+/// Multi-criteria library filter (session state).
+struct EntryFilter: Equatable {
+    enum Remote: String, CaseIterable, Identifiable {
+        case any
+        case has
+        case none
+
+        var id: String { rawValue }
+
+        var titleKey: String {
+            switch self {
+            case .any: return "filter.remote.any"
+            case .has: return "filter.remote.has"
+            case .none: return "filter.remote.none"
+            }
+        }
+    }
+
+    enum WorkTree: String, CaseIterable, Identifiable {
+        case any
+        case dirty
+        case clean
+
+        var id: String { rawValue }
+
+        var titleKey: String {
+            switch self {
+            case .any: return "filter.worktree.any"
+            case .dirty: return "filter.worktree.dirty"
+            case .clean: return "filter.worktree.clean"
+            }
+        }
+    }
+
+    enum PathState: String, CaseIterable, Identifiable {
+        case any
+        case exists
+        case missing
+
+        var id: String { rawValue }
+
+        var titleKey: String {
+            switch self {
+            case .any: return "filter.path.any"
+            case .exists: return "filter.path.exists"
+            case .missing: return "filter.path.missing"
+            }
+        }
+    }
+
+    enum Sort: String, CaseIterable, Identifiable {
+        case activity
+        case name
+        case created
+
+        var id: String { rawValue }
+
+        var titleKey: String {
+            switch self {
+            case .activity: return "filter.sort.activity"
+            case .name: return "filter.sort.name"
+            case .created: return "filter.sort.created"
+            }
+        }
+    }
+
+    var favoriteOnly = false
+    /// Match any of these tags (case-insensitive).
+    var tags: Set<String> = []
+    var remote: Remote = .any
+    var workTree: WorkTree = .any
+    var pathState: PathState = .any
+    var sort: Sort = .activity
+
+    var isActive: Bool {
+        favoriteOnly
+            || !tags.isEmpty
+            || remote != .any
+            || workTree != .any
+            || pathState != .any
+    }
+
+    var activeCount: Int {
+        var count = 0
+        if favoriteOnly { count += 1 }
+        if !tags.isEmpty { count += 1 }
+        if remote != .any { count += 1 }
+        if workTree != .any { count += 1 }
+        if pathState != .any { count += 1 }
+        return count
+    }
+
+    var needsGitInfo: Bool {
+        remote != .any || workTree != .any
+    }
+}
+
 @MainActor
 final class AppStore: ObservableObject {
     @Published private(set) var data: AppData
     @Published var searchText: String = ""
+    @Published var entryFilter = EntryFilter()
     @Published var toastMessage: String?
     @Published var gitInfoCache: [UUID: GitInfo] = [:]
     @Published var isScanningTerminals: Bool = false
@@ -263,10 +361,7 @@ final class AppStore: ObservableObject {
     }
 
     var filteredEntries: [PathEntry] {
-        var list = data.entries.sorted {
-            if $0.isFavorite != $1.isFavorite { return $0.isFavorite }
-            return ($0.lastOpenedAt ?? $0.createdAt) > ($1.lastOpenedAt ?? $1.createdAt)
-        }
+        var list = data.entries
 
         switch libraryScope {
         case .all:
@@ -292,8 +387,56 @@ final class AppStore: ObservableObject {
             }
         }
 
-        if let tag = data.selectedTag, !tag.isEmpty {
-            list = list.filter { $0.tags.contains(where: { $0.caseInsensitiveCompare(tag) == .orderedSame }) }
+        // Advanced filters.
+        if entryFilter.favoriteOnly {
+            list = list.filter { $0.isFavorite }
+        }
+        if !entryFilter.tags.isEmpty {
+            let wanted = Set(entryFilter.tags.map { $0.lowercased() })
+            list = list.filter { entry in
+                entry.tags.contains { wanted.contains($0.lowercased()) }
+            }
+        }
+        switch entryFilter.remote {
+        case .any:
+            break
+        case .has:
+            list = list.filter { gitInfoCache[$0.id]?.remote?.isEmpty == false }
+        case .none:
+            list = list.filter { entry in
+                guard let info = gitInfoCache[entry.id] else { return false }
+                return info.remote?.isEmpty != false
+            }
+        }
+        switch entryFilter.workTree {
+        case .any:
+            break
+        case .dirty:
+            list = list.filter { (gitInfoCache[$0.id]?.dirtyCount ?? 0) > 0 }
+        case .clean:
+            list = list.filter { gitInfoCache[$0.id]?.dirtyCount == 0 }
+        }
+        switch entryFilter.pathState {
+        case .any:
+            break
+        case .exists:
+            list = list.filter { $0.exists }
+        case .missing:
+            list = list.filter { !$0.exists }
+        }
+
+        list.sort { a, b in
+            if a.isFavorite != b.isFavorite { return a.isFavorite }
+            switch entryFilter.sort {
+            case .activity:
+                return (a.lastOpenedAt ?? a.createdAt) > (b.lastOpenedAt ?? b.createdAt)
+            case .name:
+                let cmp = a.name.localizedCaseInsensitiveCompare(b.name)
+                if cmp != .orderedSame { return cmp == .orderedAscending }
+                return a.path.localizedCaseInsensitiveCompare(b.path) == .orderedAscending
+            case .created:
+                return a.createdAt > b.createdAt
+            }
         }
 
         guard !searchText.isEmpty else { return list }
@@ -304,6 +447,19 @@ final class AppStore: ObservableObject {
             $0.notes.lowercased().contains(q) ||
             $0.tags.joined(separator: " ").lowercased().contains(q)
         }
+    }
+
+    /// Fetch local git info when a filter needs remote/working-tree state and
+    /// the cache doesn't have it yet.
+    func prepareGitInfoForFilter() {
+        guard entryFilter.needsGitInfo, !isRefreshingAllGit else { return }
+        let missing = data.entries.contains { gitInfoCache[$0.id] == nil }
+        guard missing else { return }
+        refreshAllGitInfo(includeAPI: false)
+    }
+
+    func resetEntryFilter() {
+        entryFilter = EntryFilter()
     }
 
     /// Recently opened (legacy helper).
@@ -391,18 +547,6 @@ final class AppStore: ObservableObject {
         searchText = text
     }
 
-    func setSelectedTag(_ tag: String?) {
-        mutate {
-            $0.selectedTag = tag
-        }
-    }
-
-    func clearFilters() {
-        mutate {
-            $0.selectedTag = nil
-        }
-    }
-
     /// Whether an entry already exists at this exact path.
     func isEntry(at path: String) -> Bool {
         let expanded = (path as NSString).expandingTildeInPath
@@ -428,10 +572,7 @@ final class AppStore: ObservableObject {
             return
         }
 
-        var draftTags: [String] = []
-        if let tag = data.selectedTag {
-            draftTags = [tag]
-        }
+        let draftTags = Array(entryFilter.tags).sorted()
 
         pendingNewEntryDraft = EntryDraft(
             path: expanded,
@@ -458,8 +599,7 @@ final class AppStore: ObservableObject {
         guard !data.entries.contains(where: { $0.path == expanded }) else { return false }
         guard PathEntry.isGitRepository(at: expanded) else { return false }
 
-        var tags: [String] = []
-        if let tag = data.selectedTag { tags = [tag] }
+        let tags = Array(entryFilter.tags).sorted()
 
         return addEntry(
             PathEntry(

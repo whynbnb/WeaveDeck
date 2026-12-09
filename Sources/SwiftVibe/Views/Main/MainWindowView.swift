@@ -63,7 +63,7 @@ var body: some View {
         }) { presentation in
             EntryEditorView(
                 presentation: presentation,
-                selectedTag: store.data.selectedTag
+                suggestedTags: Array(store.entryFilter.tags).sorted()
             )
             .environmentObject(store)
         }

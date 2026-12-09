@@ -34,7 +34,7 @@ struct EntryEditorView: View {
 
     init(
         presentation: EntryEditorPresentation,
-        selectedTag: String? = nil
+        suggestedTags: [String] = []
     ) {
         self.mode = presentation
         switch presentation {
@@ -52,11 +52,7 @@ struct EntryEditorView: View {
             } else {
                 _name = State(initialValue: "")
                 _path = State(initialValue: "")
-                if let selectedTag {
-                    _tags = State(initialValue: [selectedTag])
-                } else {
-                    _tags = State(initialValue: [])
-                }
+                _tags = State(initialValue: suggestedTags)
             }
             _includeInGitPage = State(initialValue: true)
             _notes = State(initialValue: "")

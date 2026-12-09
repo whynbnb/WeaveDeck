@@ -4,6 +4,7 @@ struct EntryListView: View {
     @EnvironmentObject private var store: AppStore
     @Binding var editor: EntryEditorPresentation?
     @State private var createRemoteFor: PathEntry?
+    @State private var showFilter = false
 
     @ViewBuilder
     private func editorMenuButtons(for entry: PathEntry) -> some View {
@@ -24,20 +25,41 @@ struct EntryListView: View {
     }
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            filterBar
             if store.filteredEntries.isEmpty {
                 EmptyStateView(
-                    systemImage: emptyState.icon,
-                    message: store.localization.text(emptyState.messageKey)
+                    systemImage: hasActiveQuery
+                        ? "line.3.horizontal.decrease.circle"
+                        : emptyState.icon,
+                    message: store.localization.text(
+                        hasActiveQuery ? "empty.filtered" : emptyState.messageKey
+                    ),
+                    actionTitle: hasActiveQuery
+                        ? store.localization.text("filter.clear")
+                        : nil,
+                    action: hasActiveQuery ? clearFilters : nil
                 )
             } else {
                 entryList
             }
         }
+        .onChange(of: store.entryFilter) { _ in
+            store.prepareGitInfoForFilter()
+        }
         .sheet(item: $createRemoteFor) { entry in
             CreateRemoteRepoView(entry: entry)
                 .environmentObject(store)
         }
+    }
+
+    private var hasActiveQuery: Bool {
+        store.entryFilter.isActive || !store.searchText.isEmpty
+    }
+
+    private func clearFilters() {
+        store.resetEntryFilter()
+        store.setSearchText("")
     }
 
     private var emptyState: (icon: String, messageKey: String) {
@@ -54,26 +76,22 @@ struct EntryListView: View {
     }
 
     private var entryList: some View {
-        VStack(spacing: 0) {
-            filterBar
-            Divider()
-            List(selection: Binding<UUID?>(
-                get: { store.data.selectedEntryID },
-                set: { store.selectEntry($0) }
-            )) {
-                ForEach(store.filteredEntries) { entry in
-                    rowView(entry)
-                }
+        List(selection: Binding<UUID?>(
+            get: { store.data.selectedEntryID },
+            set: { store.selectEntry($0) }
+        )) {
+            ForEach(store.filteredEntries) { entry in
+                rowView(entry)
             }
-            .listStyle(.inset)
-            // Skip the implicit insert/delete animation for entry changes so rows
-            // appear immediately at full height (avoids transient insert-time
-            // clipping).
-            .animation(nil, value: store.data.entries.count)
         }
+        .listStyle(.inset)
+        // Skip the implicit insert/delete animation for entry changes so rows
+        // appear immediately at full height (avoids transient insert-time
+        // clipping).
+        .animation(nil, value: store.data.entries.count)
     }
 
-    /// Compact filter bar above the list: active scope + tag filter.
+    /// Compact filter bar above the list: active scope + advanced filters/sort.
     private var filterBar: some View {
         HStack(spacing: 10) {
             if let folder = store.activeScanFolder {
@@ -103,43 +121,73 @@ struct EntryListView: View {
 
             Spacer(minLength: 0)
 
-            Menu {
-                Button(store.localization.text("filter.all.tags")) {
-                    store.setSelectedTag(nil)
+            if store.entryFilter.needsGitInfo && store.isRefreshingAllGit {
+                ProgressView()
+                    .controlSize(.small)
+                    .help(store.localization.text("filter.git.loading"))
+            }
+
+            Button {
+                showFilter.toggle()
+            } label: {
+                Label(filterLabel, systemImage: "line.3.horizontal.decrease.circle")
+                    .lineLimit(1)
+            }
+            .buttonStyle(.borderless)
+            .popover(isPresented: $showFilter, arrowEdge: .bottom) {
+                AdvancedFilterView()
+                    .environmentObject(store)
+            }
+
+            if store.entryFilter.isActive {
+                Button {
+                    store.resetEntryFilter()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
                 }
-                if !store.tagCounts.isEmpty {
-                    Divider()
-                    ForEach(store.tagCounts, id: \.tag) { item in
-                        Button {
-                            store.setSelectedTag(item.tag)
-                        } label: {
-                            if store.data.selectedTag?.caseInsensitiveCompare(item.tag) == .orderedSame {
-                                Label(item.tag, systemImage: "checkmark")
-                            } else {
-                                Text(item.tag)
-                            }
+                .buttonStyle(.borderless)
+                .help(store.localization.text("filter.clear"))
+            }
+
+            Menu {
+                ForEach(EntryFilter.Sort.allCases) { sort in
+                    Button {
+                        store.entryFilter.sort = sort
+                    } label: {
+                        if store.entryFilter.sort == sort {
+                            Label(
+                                store.localization.text(sort.titleKey),
+                                systemImage: "checkmark"
+                            )
+                        } else {
+                            Text(store.localization.text(sort.titleKey))
                         }
                     }
                 }
             } label: {
-                Label(currentTagLabel, systemImage: "tag")
-                    .lineLimit(1)
+                Image(systemName: "arrow.up.arrow.down")
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
+            .help(store.localization.text("filter.sort"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
+        .background(Color.primary.opacity(0.035))
     }
 
-    private var currentTagLabel: String {
-        if let tag = store.data.selectedTag, !tag.isEmpty { return tag }
-        return store.localization.text("filter.all.tags")
+    private var filterLabel: String {
+        let base = store.localization.text("filter.advanced")
+        let count = store.entryFilter.activeCount
+        return count == 0 ? base : "\(base) (\(count))"
     }
 
     private func rowView(_ entry: PathEntry) -> some View {
         EntryRow(entry: entry, onOpen: { store.openEntry(entry) })
             .tag(entry.id)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
             .onDrag {
                 NSItemProvider(object: entry.id.uuidString as NSString)
             }

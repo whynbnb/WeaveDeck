@@ -43,8 +43,6 @@ struct AppData: Codable, Equatable {
     var entries: [PathEntry]
     var settings: AppSettings
     var selectedEntryID: UUID?
-    /// Filters by custom tag label. nil = all tags.
-    var selectedTag: String?
     /// Logical workspaces (explicit collections of entries).
     var groups: [PathGroup]
     /// Long-lived scan roots. Rescanning adds newly discovered repositories.
@@ -55,13 +53,12 @@ struct AppData: Codable, Equatable {
         entries: [],
         settings: .default,
         selectedEntryID: nil,
-        selectedTag: nil,
         groups: [],
         scanFolders: []
     )
 
     enum CodingKeys: String, CodingKey {
-        case dataVersion, entries, settings, selectedEntryID, selectedTag, groups, scanFolders
+        case dataVersion, entries, settings, selectedEntryID, groups, scanFolders
     }
 
     init(
@@ -69,7 +66,6 @@ struct AppData: Codable, Equatable {
         entries: [PathEntry],
         settings: AppSettings,
         selectedEntryID: UUID?,
-        selectedTag: String?,
         groups: [PathGroup] = [],
         scanFolders: [ScanFolder] = []
     ) {
@@ -77,7 +73,6 @@ struct AppData: Codable, Equatable {
         self.entries = entries
         self.settings = settings
         self.selectedEntryID = selectedEntryID
-        self.selectedTag = selectedTag
         self.groups = groups
         self.scanFolders = scanFolders
     }
@@ -88,7 +83,6 @@ struct AppData: Codable, Equatable {
         entries = try c.decodeIfPresent([PathEntry].self, forKey: .entries) ?? []
         settings = try c.decodeIfPresent(AppSettings.self, forKey: .settings) ?? .default
         selectedEntryID = try c.decodeIfPresent(UUID.self, forKey: .selectedEntryID)
-        selectedTag = try c.decodeIfPresent(String.self, forKey: .selectedTag)
         groups = try c.decodeIfPresent([PathGroup].self, forKey: .groups) ?? []
         scanFolders = try c.decodeIfPresent([ScanFolder].self, forKey: .scanFolders) ?? []
     }
