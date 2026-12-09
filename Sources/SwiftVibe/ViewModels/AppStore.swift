@@ -68,13 +68,81 @@ struct EntryFilter: Equatable {
         }
     }
 
+    enum GitTagState: String, CaseIterable, Identifiable {
+        case any
+        case has
+        case none
+
+        var id: String { rawValue }
+
+        var titleKey: String {
+            switch self {
+            case .any: return "filter.gittags.any"
+            case .has: return "filter.gittags.has"
+            case .none: return "filter.gittags.none"
+            }
+        }
+    }
+
+    enum Provider: String, CaseIterable, Identifiable {
+        case any
+        case github
+        case gitea
+        case local
+        case other
+
+        var id: String { rawValue }
+
+        var titleKey: String {
+            switch self {
+            case .any: return "filter.provider.any"
+            case .github: return "filter.provider.github"
+            case .gitea: return "filter.provider.gitea"
+            case .local: return "filter.provider.local"
+            case .other: return "filter.provider.other"
+            }
+        }
+    }
+
+    enum Recent: String, CaseIterable, Identifiable {
+        case any
+        case week
+        case month
+        case never
+
+        var id: String { rawValue }
+
+        var titleKey: String {
+            switch self {
+            case .any: return "filter.recent.any"
+            case .week: return "filter.recent.week"
+            case .month: return "filter.recent.month"
+            case .never: return "filter.recent.never"
+            }
+        }
+    }
+
     var favoriteOnly = false
-    /// Match any of these tags (case-insensitive).
+    /// Match any of these custom tags (case-insensitive).
     var tags: Set<String> = []
     var remote: Remote = .any
     var workTree: WorkTree = .any
     var pathState: PathState = .any
+    var gitTagState: GitTagState = .any
+    var provider: Provider = .any
+    var recent: Recent = .any
     var sort: Sort = .activity
+    var sortAscending = false
+
+    /// Picking a sort resets its direction to the natural one (names A→Z,
+    /// dates newest first).
+    mutating func applySort(_ newSort: Sort) {
+        sort = newSort
+        switch newSort {
+        case .name: sortAscending = true
+        case .activity, .created: sortAscending = false
+        }
+    }
 
     var isActive: Bool {
         favoriteOnly
@@ -82,6 +150,9 @@ struct EntryFilter: Equatable {
             || remote != .any
             || workTree != .any
             || pathState != .any
+            || gitTagState != .any
+            || provider != .any
+            || recent != .any
     }
 
     var activeCount: Int {
@@ -91,11 +162,17 @@ struct EntryFilter: Equatable {
         if remote != .any { count += 1 }
         if workTree != .any { count += 1 }
         if pathState != .any { count += 1 }
+        if gitTagState != .any { count += 1 }
+        if provider != .any { count += 1 }
+        if recent != .any { count += 1 }
         return count
     }
 
     var needsGitInfo: Bool {
-        remote != .any || workTree != .any
+        remote != .any
+            || workTree != .any
+            || gitTagState != .any
+            || provider != .any
     }
 }
 
@@ -188,6 +265,7 @@ final class AppStore: ObservableObject {
         var lastCommitSubject: String?
         var lastCommitDate: Date?
         var dirtyCount: Int?
+        var tags: [String] = []
         var provider: GitRemoteProvider = .none
         var hostLinks: [HostLink] = []
         var lastLocalSync: Date?
@@ -427,18 +505,65 @@ final class AppStore: ObservableObject {
         case .missing:
             list = list.filter { !$0.exists }
         }
+        switch entryFilter.gitTagState {
+        case .any:
+            break
+        case .has:
+            list = list.filter { !(gitInfoCache[$0.id]?.tags.isEmpty ?? true) }
+        case .none:
+            list = list.filter { entry in
+                guard let info = gitInfoCache[entry.id] else { return false }
+                return info.tags.isEmpty
+            }
+        }
+        switch entryFilter.provider {
+        case .any:
+            break
+        case .github:
+            list = list.filter { gitInfoCache[$0.id]?.provider == .github }
+        case .gitea:
+            list = list.filter {
+                let provider = gitInfoCache[$0.id]?.provider
+                return provider == .gitea || provider == .forgejo
+            }
+        case .local:
+            list = list.filter {
+                guard let info = gitInfoCache[$0.id] else { return false }
+                return info.isRepository && info.provider == .none
+            }
+        case .other:
+            list = list.filter { gitInfoCache[$0.id]?.provider == .other }
+        }
+        switch entryFilter.recent {
+        case .any:
+            break
+        case .week:
+            let cutoff = Date().addingTimeInterval(-7 * 24 * 60 * 60)
+            list = list.filter { ($0.lastOpenedAt ?? .distantPast) >= cutoff }
+        case .month:
+            let cutoff = Date().addingTimeInterval(-30 * 24 * 60 * 60)
+            list = list.filter { ($0.lastOpenedAt ?? .distantPast) >= cutoff }
+        case .never:
+            list = list.filter { $0.lastOpenedAt == nil }
+        }
 
+        let ascending = entryFilter.sortAscending
         list.sort { a, b in
             if a.isFavorite != b.isFavorite { return a.isFavorite }
             switch entryFilter.sort {
             case .activity:
-                return (a.lastOpenedAt ?? a.createdAt) > (b.lastOpenedAt ?? b.createdAt)
+                let aDate = a.lastOpenedAt ?? a.createdAt
+                let bDate = b.lastOpenedAt ?? b.createdAt
+                return ascending ? aDate < bDate : aDate > bDate
             case .name:
                 let cmp = a.name.localizedCaseInsensitiveCompare(b.name)
-                if cmp != .orderedSame { return cmp == .orderedAscending }
-                return a.path.localizedCaseInsensitiveCompare(b.path) == .orderedAscending
+                if cmp != .orderedSame {
+                    return ascending ? cmp == .orderedAscending : cmp == .orderedDescending
+                }
+                let pathCompare = a.path.localizedCaseInsensitiveCompare(b.path)
+                return ascending ? pathCompare == .orderedAscending : pathCompare == .orderedDescending
             case .created:
-                return a.createdAt > b.createdAt
+                return ascending ? a.createdAt < b.createdAt : a.createdAt > b.createdAt
             }
         }
 
@@ -1797,6 +1922,7 @@ final class AppStore: ObservableObject {
                 lastLocalSync: Date(),
                 isSyncing: includeAPI
             )
+            info.tags = local.tags.map(\.name)
 
             // Provider badge from origin (GitHub vs Gitea/Forgejo vs other).
             if let parsed = GitService.parseRemoteURL(local.remote) {

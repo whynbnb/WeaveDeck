@@ -5,6 +5,7 @@ struct EntryListView: View {
     @Binding var editor: EntryEditorPresentation?
     @State private var createRemoteFor: PathEntry?
     @State private var showFilter = false
+    @State private var showSort = false
 
     @ViewBuilder
     private func editorMenuButtons(for entry: PathEntry) -> some View {
@@ -119,8 +120,8 @@ struct EntryListView: View {
                         .lineLimit(1)
                 }
                 .font(.system(size: 11, weight: .medium))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
                 .background(
                     Capsule().fill(
                         store.entryFilter.isActive
@@ -131,8 +132,10 @@ struct EntryListView: View {
                 .foregroundStyle(
                     store.entryFilter.isActive ? Color.accentColor : Color.secondary
                 )
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
+            .help(store.localization.text("filter.advanced"))
             .popover(isPresented: $showFilter, arrowEdge: .bottom) {
                 AdvancedFilterView()
                     .environmentObject(store)
@@ -150,29 +153,30 @@ struct EntryListView: View {
                 .help(store.localization.text("filter.clear"))
             }
 
-            Menu {
-                ForEach(EntryFilter.Sort.allCases) { sort in
-                    Button {
-                        store.entryFilter.sort = sort
-                    } label: {
-                        if store.entryFilter.sort == sort {
-                            Label(
-                                store.localization.text(sort.titleKey),
-                                systemImage: "checkmark"
-                            )
-                        } else {
-                            Text(store.localization.text(sort.titleKey))
-                        }
-                    }
-                }
+            Button {
+                showSort.toggle()
             } label: {
-                Image(systemName: "arrow.up.arrow.down")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    Image(systemName: store.entryFilter.sortAscending ? "arrow.up" : "arrow.down")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text(store.localization.text(store.entryFilter.sort.titleKey))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 7, weight: .bold))
+                }
+                .font(.system(size: 11, weight: .medium))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(Color.primary.opacity(0.05)))
+                .foregroundStyle(.secondary)
+                .contentShape(Capsule())
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
+            .buttonStyle(.plain)
             .help(store.localization.text("filter.sort"))
+            .popover(isPresented: $showSort, arrowEdge: .bottom) {
+                SortOptionsView()
+                    .environmentObject(store)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
