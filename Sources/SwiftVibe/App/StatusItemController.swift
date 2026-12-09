@@ -106,6 +106,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             menu.addItem(.separator())
         }
 
+        if !store.favoriteEntries.isEmpty {
+            addHeader(menu, L.text("nav.favorites"))
+            store.favoriteEntries.forEach { addEntry(menu, $0, showCount: false) }
+            menu.addItem(.separator())
+        }
+
         addHeader(menu, L.text("menu.recent.added"))
         let recent = store.recentlyAddedEntries
         if recent.isEmpty {

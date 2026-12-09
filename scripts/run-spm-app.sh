@@ -14,11 +14,9 @@ BUNDLE_ID="com.swiftvibe.app"
 case "$CONFIG" in
   debug|Debug)
     SWIFT_CONFIG="debug"
-    BUILD_DIR="$ROOT/.build/arm64-apple-macosx/debug"
     ;;
   release|Release)
     SWIFT_CONFIG="release"
-    BUILD_DIR="$ROOT/.build/arm64-apple-macosx/release"
     ;;
   *)
     echo "usage: $0 [debug|release]" >&2
@@ -29,21 +27,22 @@ esac
 echo "==> swift build ($SWIFT_CONFIG)"
 if [[ "$SWIFT_CONFIG" == "release" ]]; then
   swift build -c release
+  BIN_DIR="$(swift build -c release --show-bin-path)"
 else
   swift build
+  BIN_DIR="$(swift build --show-bin-path)"
 fi
 
-BIN="$BUILD_DIR/$PRODUCT"
-if [[ ! -x "$BIN" ]]; then
-  # Fallback for non-arm64 layout
-  BIN="$(swift build ${SWIFT_CONFIG:+-c $SWIFT_CONFIG} --show-bin-path)/$PRODUCT"
-fi
+# Always resolve the real output dir. Previously this was hardcoded to
+# .build/arm64-apple-macosx/<config>, which could silently package a stale
+# binary when SwiftPM used a different scratch path (e.g. .build/out/...).
+BIN="$BIN_DIR/$PRODUCT"
 if [[ ! -x "$BIN" ]]; then
   echo "error: binary not found: $BIN" >&2
   exit 1
 fi
 
-APP_DIR="$BUILD_DIR/$PRODUCT.app"
+APP_DIR="$BIN_DIR/$PRODUCT.app"
 MACOS_DIR="$APP_DIR/Contents/MacOS"
 RES_DIR="$APP_DIR/Contents/Resources"
 PLIST_SRC="$ROOT/App/Info.plist"
@@ -82,4 +81,10 @@ if command -v codesign >/dev/null 2>&1; then
 fi
 
 echo "==> launch"
-exec open -n "$APP_DIR"
+# Replace any running instance so the freshly built binary is what launches
+# (`open -n` previously spawned extra copies and `open` alone could activate
+# a stale one).
+osascript -e 'tell application "SwiftVibe" to quit' >/dev/null 2>&1 || true
+pkill -f "$PRODUCT.app/Contents/MacOS/$PRODUCT" 2>/dev/null || true
+sleep 1
+exec open "$APP_DIR"

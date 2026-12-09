@@ -34,6 +34,8 @@ struct PathEntry: Identifiable, Codable, Hashable {
     var launchCount: Int
     /// Appear on the Git board. Workspace defaults false (container of projects).
     var includeInGitPage: Bool
+    /// Pinned to the top of the list and menu bar.
+    var isFavorite: Bool
 
     init(
         id: UUID = UUID(),
@@ -45,7 +47,8 @@ struct PathEntry: Identifiable, Codable, Hashable {
         lastOpenedAt: Date? = nil,
         createdAt: Date = Date(),
         launchCount: Int = 0,
-        includeInGitPage: Bool? = nil
+        includeInGitPage: Bool? = nil,
+        isFavorite: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -57,10 +60,12 @@ struct PathEntry: Identifiable, Codable, Hashable {
         self.createdAt = createdAt
         self.launchCount = launchCount
         self.includeInGitPage = includeInGitPage ?? (kind != .workspace)
+        self.isFavorite = isFavorite
     }
 
     enum CodingKeys: String, CodingKey {
         case id, name, path, kind, tags, notes, lastOpenedAt, createdAt, launchCount, includeInGitPage
+        case isFavorite
     }
 
     init(from decoder: Decoder) throws {
@@ -77,6 +82,7 @@ struct PathEntry: Identifiable, Codable, Hashable {
         // Legacy: projects on Git board by default; workspaces off.
         includeInGitPage = try c.decodeIfPresent(Bool.self, forKey: .includeInGitPage)
             ?? (kind != .workspace)
+        isFavorite = try c.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
     }
 
     /// Eligible for the Git management page.

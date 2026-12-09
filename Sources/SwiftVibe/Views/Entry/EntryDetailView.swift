@@ -106,6 +106,16 @@ private struct EntryDetailContent: View {
 
             HStack(spacing: 4) {
                 Button {
+                    store.toggleFavorite(entry.id)
+                } label: {
+                    Image(systemName: entry.isFavorite ? "star.fill" : "star")
+                        .foregroundStyle(entry.isFavorite ? Color.yellow : Color.secondary)
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(.borderless)
+                .help(store.localization.text(entry.isFavorite ? "action.unfavorite" : "action.favorite"))
+
+                Button {
                     store.openInFinder(entry)
                 } label: {
                     Image(systemName: "folder")

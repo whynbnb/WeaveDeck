@@ -126,9 +126,19 @@ var body: some View {
                     title: store.localization.text("nav.library"),
                     systemImage: "books.vertical",
                     count: store.data.entries.count,
-                    isSelected: store.mainContentMode == .library
+                    isSelected: store.mainContentMode == .library && store.libraryScope == .all
                 ) {
                     store.setMainContentMode(.library)
+                    store.setLibraryScope(.all)
+                }
+                FilterRow(
+                    title: store.localization.text("nav.favorites"),
+                    systemImage: "star",
+                    count: store.favoriteEntries.count,
+                    isSelected: store.mainContentMode == .library && store.libraryScope == .favorites
+                ) {
+                    store.setMainContentMode(.library)
+                    store.setLibraryScope(.favorites)
                 }
                 FilterRow(
                     title: store.localization.text("nav.git"),
@@ -137,58 +147,6 @@ var body: some View {
                     isSelected: store.mainContentMode == .git
                 ) {
                     store.setMainContentMode(.git)
-                }
-            }
-
-            if store.mainContentMode == .library {
-                Section(store.localization.text("nav.type")) {
-                    FilterRow(
-                        title: store.localization.text("filter.all.types"),
-                        systemImage: "square.stack",
-                        count: store.data.entries.count,
-                        isSelected: store.data.selectedKind == nil
-                    ) {
-                        store.setSelectedKind(nil)
-                    }
-
-                    ForEach(PathKind.allCases) { kind in
-                        FilterRow(
-                            title: store.localization.text(kind.displayKey),
-                            systemImage: kind.systemImage,
-                            count: store.count(forKind: kind),
-                            isSelected: store.data.selectedKind == kind
-                        ) {
-                            store.setSelectedKind(kind)
-                        }
-                    }
-                }
-
-                Section(store.localization.text("nav.tags")) {
-                    FilterRow(
-                        title: store.localization.text("filter.all.tags"),
-                        systemImage: "line.3.horizontal.decrease.circle",
-                        count: store.data.entries.count,
-                        isSelected: store.data.selectedTag == nil
-                    ) {
-                        store.setSelectedTag(nil)
-                    }
-
-                    if store.tagCounts.isEmpty {
-                        Text(store.localization.text("tags.empty"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(store.tagCounts, id: \.tag) { item in
-                            FilterRow(
-                                title: item.tag,
-                                systemImage: "tag",
-                                count: item.count,
-                                isSelected: store.data.selectedTag?.caseInsensitiveCompare(item.tag) == .orderedSame
-                            ) {
-                                store.setSelectedTag(item.tag)
-                            }
-                        }
-                    }
                 }
             }
         }

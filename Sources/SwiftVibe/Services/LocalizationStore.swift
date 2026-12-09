@@ -15,6 +15,7 @@ final class LocalizationStore: ObservableObject {
             "kind.project": ["en": "Project", "zh-Hans": "项目"],
             "kind.workspace": ["en": "Workspace", "zh-Hans": "工作区"],
             "nav.library": ["en": "Library", "zh-Hans": "库"],
+            "nav.favorites": ["en": "Favorites", "zh-Hans": "收藏"],
             "nav.git": ["en": "Git", "zh-Hans": "Git"],
             "nav.views": ["en": "Views", "zh-Hans": "视图"],
             "search.placeholder": ["en": "Search", "zh-Hans": "搜索"],
@@ -202,6 +203,16 @@ final class LocalizationStore: ObservableObject {
                 "en": "This path is already added",
                 "zh-Hans": "该路径已添加"
             ],
+            "drop.added": [
+                "en": "Added {n}",
+                "zh-Hans": "已添加 {n} 个"
+            ],
+            "empty.favorites": [
+                "en": "No favorites yet. Star a path to pin it here.",
+                "zh-Hans": "还没有收藏。给路径点星即可置顶到这里。"
+            ],
+            "action.favorite": ["en": "Favorite", "zh-Hans": "收藏"],
+            "action.unfavorite": ["en": "Unfavorite", "zh-Hans": "取消收藏"],
             "project.nested": [
                 "en": "Projects can't nest — this folder is inside or contains an existing project",
                 "zh-Hans": "项目不能嵌套 — 该目录位于已有项目内或包含已有项目"

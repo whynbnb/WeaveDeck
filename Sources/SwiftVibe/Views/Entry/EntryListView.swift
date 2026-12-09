@@ -28,8 +28,10 @@ struct EntryListView: View {
         Group {
             if store.filteredEntries.isEmpty {
                 EmptyStateView(
-                    systemImage: "folder.badge.plus",
-                    message: store.localization.text("empty.entries")
+                    systemImage: store.libraryScope == .favorites ? "star" : "folder.badge.plus",
+                    message: store.localization.text(
+                        store.libraryScope == .favorites ? "empty.favorites" : "empty.entries"
+                    )
                 )
             } else {
                 entryList
@@ -42,34 +44,91 @@ struct EntryListView: View {
     }
 
     private var entryList: some View {
-        List(selection: Binding<UUID?>(
-            get: { store.data.selectedEntryID },
-            set: { store.selectEntry($0) }
-        )) {
-            ForEach(store.entryTree) { node in
-                if let children = node.children, !children.isEmpty {
-                    DisclosureGroup(isExpanded: workspaceExpandedBinding(node.entry.id)) {
-                        ForEach(children) { child in
-                            rowView(child.entry)
+        VStack(spacing: 0) {
+            filterBar
+            Divider()
+            List(selection: Binding<UUID?>(
+                get: { store.data.selectedEntryID },
+                set: { store.selectEntry($0) }
+            )) {
+                ForEach(store.entryTree) { node in
+                    if let children = node.children, !children.isEmpty {
+                        DisclosureGroup(isExpanded: workspaceExpandedBinding(node.entry.id)) {
+                            ForEach(children) { child in
+                                rowView(child.entry)
+                            }
+                        } label: {
+                            // Modifiers live on the label itself so they don't bleed
+                            // onto the child rows (a group-level contextMenu would
+                            // override the children's own context menu).
+                            rowView(node.entry)
                         }
-                    } label: {
-                        // Modifiers live on the label itself so they don't bleed
-                        // onto the child rows (a group-level contextMenu would
-                        // override the children's own context menu).
+                        .tag(node.entry.id)
+                    } else {
                         rowView(node.entry)
                     }
-                    .tag(node.entry.id)
-                } else {
-                    rowView(node.entry)
                 }
             }
+            .listStyle(.inset)
+            // Skip the implicit insert/delete animation for entry changes so rows
+            // appear immediately at full height (avoids transient insert-time
+            // clipping). Disclosure expand/collapse is unaffected — it's driven by
+            // collapsedWorkspaces, not entries.count.
+            .animation(nil, value: store.data.entries.count)
         }
-        .listStyle(.inset)
-        // Skip the implicit insert/delete animation for entry changes so rows
-        // appear immediately at full height (avoids transient insert-time
-        // clipping). Disclosure expand/collapse is unaffected — it's driven by
-        // collapsedWorkspaces, not entries.count.
-        .animation(nil, value: store.data.entries.count)
+    }
+
+    /// Compact filter bar above the list: type + tag. Replaces the old
+    /// sidebar type/tag sections, freeing the sidebar for view navigation.
+    private var filterBar: some View {
+        HStack(spacing: 10) {
+            Picker("", selection: Binding(
+                get: { store.data.selectedKind },
+                set: { store.setSelectedKind($0) }
+            )) {
+                Text(store.localization.text("filter.all.types")).tag(PathKind?.none)
+                ForEach(PathKind.allCases) { kind in
+                    Text(store.localization.text(kind.displayKey)).tag(PathKind?.some(kind))
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+
+            Spacer(minLength: 0)
+
+            Menu {
+                Button(store.localization.text("filter.all.tags")) {
+                    store.setSelectedTag(nil)
+                }
+                if !store.tagCounts.isEmpty {
+                    Divider()
+                    ForEach(store.tagCounts, id: \.tag) { item in
+                        Button {
+                            store.setSelectedTag(item.tag)
+                        } label: {
+                            if store.data.selectedTag?.caseInsensitiveCompare(item.tag) == .orderedSame {
+                                Label(item.tag, systemImage: "checkmark")
+                            } else {
+                                Text(item.tag)
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Label(currentTagLabel, systemImage: "tag")
+                    .lineLimit(1)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+    }
+
+    private var currentTagLabel: String {
+        if let tag = store.data.selectedTag, !tag.isEmpty { return tag }
+        return store.localization.text("filter.all.tags")
     }
 
     /// All workspaces start expanded; user can collapse individually.
@@ -109,6 +168,15 @@ struct EntryListView: View {
 
     @ViewBuilder
     private func contextMenu(for entry: PathEntry) -> some View {
+        Button {
+            store.toggleFavorite(entry.id)
+        } label: {
+            Label(
+                store.localization.text(entry.isFavorite ? "action.unfavorite" : "action.favorite"),
+                systemImage: entry.isFavorite ? "star.slash" : "star"
+            )
+        }
+        Divider()
         Button(store.localization.text("action.open.terminal")) {
             store.openEntry(entry)
         }
@@ -165,6 +233,13 @@ private struct EntryRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
+                    if entry.isFavorite {
+                        Image(systemName: "star.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.yellow)
+                            .layoutPriority(1)
+                    }
+
                     Text(entry.name)
                         .font(.body.weight(.medium))
                         .lineLimit(1)

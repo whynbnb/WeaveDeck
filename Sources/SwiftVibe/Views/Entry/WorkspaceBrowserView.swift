@@ -105,10 +105,13 @@ struct WorkspaceBrowserView: View {
                                     .help(store.localization.text("workspace.action.open.library"))
                                 } else if !store.wouldNestProject(at: node.path) {
                                     Button {
-                                        store.beginAddEntry(
-                                            path: node.path,
-                                            kind: .project
-                                        )
+                                        // One-click add (no form). Edit later if needed.
+                                        if store.addEntryDirectly(path: node.path, kind: .project) {
+                                            store.showToast(
+                                                store.localization.text("drop.added")
+                                                    .replacingOccurrences(of: "{n}", with: "1")
+                                            )
+                                        }
                                     } label: {
                                         Image(systemName: "plus.circle")
                                     }

@@ -13,6 +13,8 @@ final class AppStore: ObservableObject {
     @Published var isRefreshingAllGit = false
     /// Main window: library (filters + list) or flat Git management.
     @Published var mainContentMode: MainContentMode = .library
+    /// Library sub-scope: all entries or only favorites.
+    @Published var libraryScope: LibraryScope = .all
     /// Cached herdr session status for menu bar (never queried during menu rebuild).
     @Published private(set) var herdrSessionCache = HerdrSessionCache()
     /// When set, UI presents the add-entry sheet with path prefilled.
@@ -38,6 +40,12 @@ final class AppStore: ObservableObject {
     enum MainContentMode: String, Equatable {
         case library
         case git
+    }
+
+    /// Library sub-scope in the sidebar.
+    enum LibraryScope: String, Equatable {
+        case all
+        case favorites
     }
 
     /// Local git snapshot + optional Gitea/Forgejo API status (in-memory only).
@@ -153,9 +161,35 @@ final class AppStore: ObservableObject {
         data.entries.filter { $0.kind == kind }.count
     }
 
+    /// Favorited entries, newest-activity first.
+    var favoriteEntries: [PathEntry] {
+        data.entries
+            .filter { $0.isFavorite }
+            .sorted {
+                ($0.lastOpenedAt ?? $0.createdAt) > ($1.lastOpenedAt ?? $1.createdAt)
+            }
+    }
+
+    func setLibraryScope(_ scope: LibraryScope) {
+        if libraryScope != scope { libraryScope = scope }
+    }
+
+    /// Pin/unpin an entry to the top of the list and menu bar.
+    func toggleFavorite(_ id: UUID) {
+        mutate { data in
+            guard let idx = data.entries.firstIndex(where: { $0.id == id }) else { return }
+            data.entries[idx].isFavorite.toggle()
+        }
+    }
+
     var filteredEntries: [PathEntry] {
         var list = data.entries.sorted {
-            ($0.lastOpenedAt ?? $0.createdAt) > ($1.lastOpenedAt ?? $1.createdAt)
+            if $0.isFavorite != $1.isFavorite { return $0.isFavorite }
+            return ($0.lastOpenedAt ?? $0.createdAt) > ($1.lastOpenedAt ?? $1.createdAt)
+        }
+
+        if libraryScope == .favorites {
+            list = list.filter { $0.isFavorite }
         }
 
         if let kind = data.selectedKind {
@@ -376,16 +410,54 @@ final class AppStore: ObservableObject {
         pendingNewEntryDraft = nil
     }
 
+    /// Add a directory as an entry immediately with sensible defaults (no form).
+    /// Used by drag-and-drop and the workspace browser's one-click add.
+    @discardableResult
+    func addEntryDirectly(path: String, kind: PathKind = .project) -> Bool {
+        let expanded = (path as NSString).expandingTildeInPath
+        var isDir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: expanded, isDirectory: &isDir), isDir.boolValue else {
+            return false
+        }
+        guard !data.entries.contains(where: { $0.path == expanded }) else { return false }
+        if kind == .project, wouldNestProject(at: expanded) { return false }
+
+        var tags: [String] = []
+        if let tag = data.selectedTag { tags = [tag] }
+
+        addEntry(
+            PathEntry(
+                name: URL(fileURLWithPath: expanded).lastPathComponent,
+                path: expanded,
+                kind: kind,
+                tags: tags,
+                includeInGitPage: kind != .workspace
+            )
+        )
+        return true
+    }
+
     func handleDroppedURLs(_ urls: [URL]) {
         let directories = urls.filter { url in
             var isDir: ObjCBool = false
             return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue
         }
-        guard let first = directories.first else {
+        guard !directories.isEmpty else {
             showToast(localization.text("drop.invalid"))
             return
         }
-        beginAddEntry(path: first.path)
+
+        var added = 0
+        for url in directories where addEntryDirectly(path: url.path) {
+            added += 1
+        }
+
+        if added > 0 {
+            let template = localization.text("drop.added")
+            showToast(template.replacingOccurrences(of: "{n}", with: "\(added)"))
+        } else {
+            showToast(localization.text("drop.duplicate"))
+        }
     }
 
     func selectEntry(_ id: UUID?) {
