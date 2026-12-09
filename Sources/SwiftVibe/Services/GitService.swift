@@ -7,6 +7,15 @@ struct GitRepoInfo: Equatable {
     var remote: String?
     var lastCommit: String?
     var dirtyCount: Int?
+    var tags: [GitTagSummary] = []
+}
+
+/// A tag with the date it was created, newest first in `GitRepoInfo.tags`.
+struct GitTagSummary: Equatable, Identifiable {
+    var name: String
+    var date: Date?
+
+    var id: String { name }
 }
 
 /// Inferred hosting provider from origin URL (local git only for GitHub).
@@ -293,8 +302,34 @@ enum GitService {
             status: status,
             remote: remote,
             lastCommit: lastCommit,
-            dirtyCount: dirtyCount
+            dirtyCount: dirtyCount,
+            tags: tags(at: path)
         )
+    }
+
+    /// Tags ordered by creation time (newest first). Annotated tags use the
+    /// tagger date; lightweight tags fall back to the commit's committer date.
+    static func tags(at path: String) -> [GitTagSummary] {
+        guard let output = run(
+            arguments: [
+                "-C", path, "for-each-ref",
+                "--sort=-creatordate",
+                "--format=%(refname:short)\t%(creatordate:unix)",
+                "refs/tags"
+            ],
+            timeout: 3
+        ) else { return [] }
+
+        return output.split(separator: "\n").compactMap { line in
+            let parts = line.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
+            guard let rawName = parts.first else { return nil }
+            let name = rawName.trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty else { return nil }
+            let date: Date? = parts.count > 1
+                ? Double(parts[1]).map { Date(timeIntervalSince1970: $0) }
+                : nil
+            return GitTagSummary(name: name, date: date)
+        }
     }
 
     /// Parse `origin` URL into host/owner/repo + provider hint.

@@ -210,9 +210,44 @@ private struct EntryDetailContent: View {
                 if let lastCommit = git.lastCommit {
                     detailRow(store.localization.text("status.last.commit"), lastCommit)
                 }
+                if !git.tags.isEmpty {
+                    Divider()
+                    tagList(git.tags)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(4)
+        }
+    }
+
+    /// Git tags for the repository, newest tag first.
+    private func tagList(_ tags: [GitTagSummary]) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(store.localization.text("status.tags"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(width: 92, alignment: .leading)
+
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(tags) { tag in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "tag")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text(tag.name)
+                            .font(.callout)
+                            .textSelection(.enabled)
+                        Spacer(minLength: 12)
+                        if let date = tag.date {
+                            Text(date.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

@@ -488,6 +488,7 @@ final class LocalizationStore: ObservableObject {
             "detail.meta": ["en": "Details", "zh-Hans": "其他信息"],
             "status.remote": ["en": "Remote", "zh-Hans": "远程"],
             "status.last.commit": ["en": "Last Commit", "zh-Hans": "最近提交"],
+            "status.tags": ["en": "Tags", "zh-Hans": "标签"],
             "status.working.tree": ["en": "Working Tree", "zh-Hans": "工作区状态"]
         ]
 
