@@ -1,6 +1,6 @@
 name: SwiftVibe
 options:
-  bundleIdPrefix: com.swiftvibe
+  bundleIdPrefix: me.whynbnb
   deploymentTarget:
     macOS: "13.0"
   createIntermediateGroups: true
@@ -34,7 +34,7 @@ targets:
         optional: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.swiftvibe.app
+        PRODUCT_BUNDLE_IDENTIFIER: me.whynbnb.SwiftVibe
         INFOPLIST_FILE: App/Info.plist
         CODE_SIGN_ENTITLEMENTS: App/SwiftVibe.entitlements
         GENERATE_INFOPLIST_FILE: NO
@@ -48,7 +48,7 @@ targets:
       properties:
         CFBundleName: SwiftVibe
         CFBundleDisplayName: SwiftVibe
-        CFBundleIdentifier: com.swiftvibe.app
+        CFBundleIdentifier: me.whynbnb.SwiftVibe
         CFBundleShortVersionString: "1.0.0"
         CFBundleVersion: "1"
         LSMinimumSystemVersion: "13.0"

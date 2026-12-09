@@ -5,8 +5,12 @@ import Security
 /// Primary: Application Support file (0600) — reliable with ad-hoc Debug signing.
 /// Optional: Keychain (best-effort; ignored when corrupted / auth UI would hang).
 enum KeychainStore {
-    private static let service = "com.swiftvibe.app.git-host-token.v2"
-    private static let legacyService = "com.swiftvibe.app.git-host-token"
+    private static let service = "me.whynbnb.SwiftVibe.git-host-token.v2"
+    /// Previous bundle identifiers, kept so existing tokens migrate forward.
+    private static let legacyServices = [
+        "com.swiftvibe.app.git-host-token.v2",
+        "com.swiftvibe.app.git-host-token"
+    ]
 
     private static var memory: [String: String] = [:]
     private static let lock = NSLock()
@@ -62,10 +66,13 @@ enum KeychainStore {
             return fromKC
         }
 
-        // 3) Legacy Keychain (one-shot migrate; fail closed if it would prompt)
-        if let legacy = loadKeychain(account: key, service: legacyService, allowUI: false), !legacy.isEmpty {
-            _ = saveToken(legacy, hostID: hostID)
-            return legacy
+        // 3) Legacy Keychain namespaces (one-shot migrate; fail closed if it would prompt)
+        for legacyService in legacyServices {
+            if let legacy = loadKeychain(account: key, service: legacyService, allowUI: false),
+               !legacy.isEmpty {
+                _ = saveToken(legacy, hostID: hostID)
+                return legacy
+            }
         }
 
         return nil
@@ -87,7 +94,9 @@ enum KeychainStore {
         _ = writeFile(map)
 
         deleteKeychain(account: key, service: service)
-        deleteKeychain(account: key, service: legacyService)
+        for legacyService in legacyServices {
+            deleteKeychain(account: key, service: legacyService)
+        }
     }
 
     // MARK: - File

@@ -140,6 +140,14 @@ final class LocalizationStore: ObservableObject {
                 "en": "Off: newest / Z→A first",
                 "zh-Hans": "关闭时：最新优先 / 名称倒序"
             ],
+            "filter.sort.recent.hint": [
+                "en": "Opened projects first; unopened projects are sorted by name.",
+                "zh-Hans": "已打开的项目优先，未打开的项目按名称排列。"
+            ],
+            "filter.sort.recent.empty": [
+                "en": "No projects opened yet — showing unopened projects by name.",
+                "zh-Hans": "尚未打开任何项目，当前按名称排列。"
+            ],
             "filter.done": ["en": "Done", "zh-Hans": "完成"],
             "filter.results": ["en": "projects", "zh-Hans": "个项目"],
             "filter.sort.activity": ["en": "Recent", "zh-Hans": "最近使用"],

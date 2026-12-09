@@ -14,6 +14,21 @@ struct SortOptionsView: View {
                 ForEach(EntryFilter.Sort.allCases) { sort in
                     sortRow(sort)
                 }
+
+                if store.entryFilter.sort == .activity {
+                    Text(
+                        store.localization.text(
+                            store.data.entries.contains { $0.lastOpenedAt != nil }
+                                ? "filter.sort.recent.hint"
+                                : "filter.sort.recent.empty"
+                        )
+                    )
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 8)
+                    .padding(.top, 2)
+                }
             }
 
             Divider()

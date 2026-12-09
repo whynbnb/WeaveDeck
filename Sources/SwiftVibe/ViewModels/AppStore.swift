@@ -552,9 +552,24 @@ final class AppStore: ObservableObject {
             if a.isFavorite != b.isFavorite { return a.isFavorite }
             switch entryFilter.sort {
             case .activity:
-                let aDate = a.lastOpenedAt ?? a.createdAt
-                let bDate = b.lastOpenedAt ?? b.createdAt
-                return ascending ? aDate < bDate : aDate > bDate
+                // "Recently used" is strictly about lastOpenedAt. Projects
+                // that were never opened go to the bottom, ordered by name,
+                // so the list doesn't masquerade as reverse-added order.
+                switch (a.lastOpenedAt, b.lastOpenedAt) {
+                case let (aDate?, bDate?):
+                    if aDate != bDate {
+                        return ascending ? aDate < bDate : aDate > bDate
+                    }
+                case (_?, nil):
+                    return true
+                case (nil, _?):
+                    return false
+                case (nil, nil):
+                    break
+                }
+                let cmp = a.name.localizedCaseInsensitiveCompare(b.name)
+                if cmp != .orderedSame { return cmp == .orderedAscending }
+                return a.path.localizedCaseInsensitiveCompare(b.path) == .orderedAscending
             case .name:
                 let cmp = a.name.localizedCaseInsensitiveCompare(b.name)
                 if cmp != .orderedSame {
@@ -1320,8 +1335,8 @@ final class AppStore: ObservableObject {
     func openInFinder(_ entry: PathEntry) {
         guard !entry.path.isEmpty else { return }
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: entry.path)])
-        // Finder open does not count as terminal/herdr launch.
-        markSelected(entryID: entry.id)
+        // Finding counts as recent access, but not as a terminal/herdr launch.
+        recordAccess(entryID: entry.id)
     }
 
     /// Open entry in preferred/default editor, or a specific one.
@@ -2154,11 +2169,11 @@ final class AppStore: ObservableObject {
         }
     }
 
-    private func markSelected(entryID: UUID) {
+    private func recordAccess(entryID: UUID) {
         mutate { data in
             guard let idx = data.entries.firstIndex(where: { $0.id == entryID }) else { return }
+            data.entries[idx].lastOpenedAt = Date()
             data.selectedEntryID = entryID
-            _ = idx
         }
     }
 

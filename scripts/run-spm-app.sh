@@ -9,7 +9,7 @@ cd "$ROOT"
 
 CONFIG="${1:-debug}"
 PRODUCT="SwiftVibe"
-BUNDLE_ID="com.swiftvibe.app"
+BUNDLE_ID="me.whynbnb.SwiftVibe"
 
 case "$CONFIG" in
   debug|Debug)

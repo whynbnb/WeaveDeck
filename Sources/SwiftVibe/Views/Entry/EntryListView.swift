@@ -157,7 +157,7 @@ struct EntryListView: View {
                 showSort.toggle()
             } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: store.entryFilter.sortAscending ? "arrow.up" : "arrow.down")
+                    Image(systemName: sortIcon)
                         .font(.system(size: 10, weight: .semibold))
                     Text(store.localization.text(store.entryFilter.sort.titleKey))
                         .lineLimit(1)
@@ -172,7 +172,7 @@ struct EntryListView: View {
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .help(store.localization.text("filter.sort"))
+            .help(sortHelp)
             .popover(isPresented: $showSort, arrowEdge: .bottom) {
                 SortOptionsView()
                     .environmentObject(store)
@@ -232,6 +232,26 @@ struct EntryListView: View {
         let base = store.localization.text("filter.advanced")
         let count = store.entryFilter.activeCount
         return count == 0 ? base : "\(base) (\(count))"
+    }
+
+    /// Dimension icon keeps the sort control readable without implying a
+    /// direction (the direction lives in the sort popover).
+    private var sortIcon: String {
+        switch store.entryFilter.sort {
+        case .activity: return "clock"
+        case .name: return "textformat"
+        case .created: return "calendar"
+        }
+    }
+
+    private var sortHelp: String {
+        let base = store.localization.text("filter.sort")
+        guard store.entryFilter.sort == .activity else { return base }
+        let hasUsage = store.data.entries.contains { $0.lastOpenedAt != nil }
+        let detail = store.localization.text(
+            hasUsage ? "filter.sort.recent.hint" : "filter.sort.recent.empty"
+        )
+        return "\(base) · \(detail)"
     }
 
     private func rowView(_ entry: PathEntry) -> some View {
