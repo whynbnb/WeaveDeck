@@ -771,12 +771,19 @@ final class AppStore: ObservableObject {
 
     func selectEntry(_ id: UUID?) {
         guard data.selectedEntryID != id else { return }
-        var copy = data
-        copy.selectedEntryID = id
-        data = copy
-        schedulePersist()
-        if let id, let entry = data.entries.first(where: { $0.id == id }) {
-            refreshGitInfo(for: entry)
+        // List's selection binding can be written back by SwiftUI while the
+        // view hierarchy is updating. Defer the published mutation to the next
+        // main-actor turn so it doesn't trigger "Publishing changes from
+        // within view updates is not allowed".
+        Task { @MainActor [weak self] in
+            guard let self, self.data.selectedEntryID != id else { return }
+            var copy = self.data
+            copy.selectedEntryID = id
+            self.data = copy
+            self.schedulePersist()
+            if let id, let entry = self.data.entries.first(where: { $0.id == id }) {
+                self.refreshGitInfo(for: entry)
+            }
         }
     }
 
