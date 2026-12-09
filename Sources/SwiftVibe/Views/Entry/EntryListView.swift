@@ -65,6 +65,11 @@ struct EntryListView: View {
             }
         }
         .listStyle(.inset)
+        // Skip the implicit insert/delete animation for entry changes so rows
+        // appear immediately at full height (avoids transient insert-time
+        // clipping). Disclosure expand/collapse is unaffected — it's driven by
+        // collapsedWorkspaces, not entries.count.
+        .animation(nil, value: store.data.entries.count)
     }
 
     /// All workspaces start expanded; user can collapse individually.
@@ -174,6 +179,9 @@ private struct EntryRow: View {
                         // to 2, then 1, then none. Full tags remain in the detail
                         // view regardless. fixedSize prevents them from
                         // compressing — they either render fully or are omitted.
+                        // EmptyView (not Color.clear) as the final fallback so the
+                        // wrapper reports a clean zero without a 0x0 frame that
+                        // confused the List's row-height estimate on insert.
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 4) {
                                 ForEach(entry.tags.prefix(2), id: \.self) { tag in
@@ -185,20 +193,23 @@ private struct EntryRow: View {
                                     InlineTag(text: tag)
                                 }
                             }
-                            Color.clear.frame(width: 0, height: 0)
+                            EmptyView()
                         }
                         .fixedSize()
                         .layoutPriority(0)
                     }
                 }
 
-                if !entry.path.isEmpty {
-                    Text(entry.displayPath)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
+                // Always render the path line, using a space placeholder when
+                // empty. Gating this with `if !entry.path.isEmpty` collapsed the
+                // row to a single line (~30pt vs ~37pt), which read as a
+                // "half-height" new row. Reserving the line keeps every row a
+                // consistent two-line height.
+                Text(entry.path.isEmpty ? " " : entry.displayPath)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
