@@ -1,56 +1,89 @@
 import Foundation
 
-struct AppData: Codable, Equatable {
-    var entries: [PathEntry]
-    var settings: AppSettings
-    var selectedEntryID: UUID?
-    /// Filters by PathKind (type). nil = all types.
-    var selectedKind: PathKind?
-    /// Filters by custom tag label. nil = all tags.
-    var selectedTag: String?
-
-    static let empty = AppData(
-        entries: [],
-        settings: .default,
-        selectedEntryID: nil,
-        selectedKind: nil,
-        selectedTag: nil
-    )
-
-    enum CodingKeys: String, CodingKey {
-        case entries, settings, selectedEntryID, selectedKind, selectedTag
-    }
+/// A logical workspace: a named collection of library entries.
+/// Membership is explicit (by entry ID) rather than derived from directory
+/// nesting, so paths in the list are all equal.
+struct PathGroup: Identifiable, Codable, Hashable {
+    var id: UUID
+    var name: String
+    var entryIDs: [UUID]
+    var createdAt: Date
 
     init(
-        entries: [PathEntry],
-        settings: AppSettings,
-        selectedEntryID: UUID?,
-        selectedKind: PathKind?,
-        selectedTag: String?
+        id: UUID = UUID(),
+        name: String,
+        entryIDs: [UUID] = [],
+        createdAt: Date = Date()
     ) {
-        self.entries = entries
-        self.settings = settings
-        self.selectedEntryID = selectedEntryID
-        self.selectedKind = selectedKind
-        self.selectedTag = selectedTag
+        self.id = id
+        self.name = name
+        self.entryIDs = entryIDs
+        self.createdAt = createdAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, entryIDs, createdAt
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        entryIDs = try c.decodeIfPresent([UUID].self, forKey: .entryIDs) ?? []
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+    }
+}
+
+struct AppData: Codable, Equatable {
+    /// Bumped whenever the persisted shape changes. Older/unknown versions are
+    /// discarded on load instead of migrated.
+    static let currentVersion = 1
+
+    var dataVersion: Int
+    var entries: [PathEntry]
+    var settings: AppSettings
+    var selectedEntryID: UUID?
+    /// Filters by custom tag label. nil = all tags.
+    var selectedTag: String?
+    /// Logical workspaces (explicit collections of entries).
+    var groups: [PathGroup]
+
+    static let empty = AppData(
+        dataVersion: currentVersion,
+        entries: [],
+        settings: .default,
+        selectedEntryID: nil,
+        selectedTag: nil,
+        groups: []
+    )
+
+    enum CodingKeys: String, CodingKey {
+        case dataVersion, entries, settings, selectedEntryID, selectedTag, groups
+    }
+
+    init(
+        dataVersion: Int = AppData.currentVersion,
+        entries: [PathEntry],
+        settings: AppSettings,
+        selectedEntryID: UUID?,
+        selectedTag: String?,
+        groups: [PathGroup] = []
+    ) {
+        self.dataVersion = dataVersion
+        self.entries = entries
+        self.settings = settings
+        self.selectedEntryID = selectedEntryID
+        self.selectedTag = selectedTag
+        self.groups = groups
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        dataVersion = try c.decodeIfPresent(Int.self, forKey: .dataVersion) ?? 0
         entries = try c.decodeIfPresent([PathEntry].self, forKey: .entries) ?? []
         settings = try c.decodeIfPresent(AppSettings.self, forKey: .settings) ?? .default
         selectedEntryID = try c.decodeIfPresent(UUID.self, forKey: .selectedEntryID)
-        selectedKind = try c.decodeIfPresent(PathKind.self, forKey: .selectedKind)
-
-        // Legacy: selectedTag may have stored "project"/"workspace"
-        let legacyTag = try c.decodeIfPresent(String.self, forKey: .selectedTag)
-        if selectedKind == nil, let legacyTag, let kind = PathKind(rawValue: legacyTag) {
-            selectedKind = kind
-            selectedTag = nil
-        } else if let legacyTag, PathKind(rawValue: legacyTag) != nil {
-            selectedTag = nil
-        } else {
-            selectedTag = legacyTag
-        }
+        selectedTag = try c.decodeIfPresent(String.self, forKey: .selectedTag)
+        groups = try c.decodeIfPresent([PathGroup].self, forKey: .groups) ?? []
     }
 }

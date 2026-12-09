@@ -23,7 +23,6 @@ struct EntryEditorView: View {
 
     @State private var name: String
     @State private var path: String
-    @State private var kind: PathKind
     @State private var tags: [String]
     @State private var notes: String
     @State private var includeInGitPage: Bool
@@ -35,7 +34,6 @@ struct EntryEditorView: View {
 
     init(
         presentation: EntryEditorPresentation,
-        selectedKind: PathKind? = nil,
         selectedTag: String? = nil
     ) {
         self.mode = presentation
@@ -43,7 +41,6 @@ struct EntryEditorView: View {
         case .edit(let entry):
             _name = State(initialValue: entry.name)
             _path = State(initialValue: entry.path)
-            _kind = State(initialValue: entry.kind)
             _tags = State(initialValue: entry.tags)
             _notes = State(initialValue: entry.notes)
             _includeInGitPage = State(initialValue: entry.includeInGitPage)
@@ -51,23 +48,17 @@ struct EntryEditorView: View {
             if let draft {
                 _name = State(initialValue: draft.name)
                 _path = State(initialValue: draft.path)
-                _kind = State(initialValue: draft.kind)
                 _tags = State(initialValue: draft.tags)
-                _includeInGitPage = State(
-                    initialValue: draft.includeInGitPage ?? (draft.kind != .workspace)
-                )
             } else {
-                let k = selectedKind ?? .project
                 _name = State(initialValue: "")
                 _path = State(initialValue: "")
-                _kind = State(initialValue: k)
                 if let selectedTag {
                     _tags = State(initialValue: [selectedTag])
                 } else {
                     _tags = State(initialValue: [])
                 }
-                _includeInGitPage = State(initialValue: k != .workspace)
             }
+            _includeInGitPage = State(initialValue: true)
             _notes = State(initialValue: "")
         }
     }
@@ -82,16 +73,6 @@ struct EntryEditorView: View {
                     .textFieldStyle(.roundedBorder)
             }
 
-            labeled(store.localization.text("field.kind")) {
-                Picker("", selection: $kind) {
-                    ForEach(PathKind.allCases) { item in
-                        Text(store.localization.text(item.displayKey)).tag(item)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-            }
-
             labeled(store.localization.text("field.path")) {
                 HStack {
                     TextField("", text: $path)
@@ -99,6 +80,12 @@ struct EntryEditorView: View {
                     Button(store.localization.text("action.choose.folder")) {
                         chooseFolder()
                     }
+                }
+                if !path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                   !PathEntry.isGitRepository(at: path) {
+                    Text(store.localization.text("drop.not.git"))
+                        .font(.caption)
+                        .foregroundStyle(.red)
                 }
             }
 
@@ -129,12 +116,6 @@ struct EntryEditorView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .onChange(of: kind) { newKind in
-                // Only auto-adjust when adding; editing keeps user choice unless kind flips to workspace.
-                if !isEditing {
-                    includeInGitPage = newKind != .workspace
-                }
-            }
 
             HStack {
                 Spacer()
@@ -146,7 +127,10 @@ struct EntryEditorView: View {
                 Button(store.localization.text("action.save")) { save() }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(
+                        name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            || !PathEntry.isGitRepository(at: path)
+                    )
             }
         }
         .padding(24)
@@ -178,7 +162,7 @@ struct EntryEditorView: View {
     private func save() {
         let cleanTags = tags
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && PathKind(rawValue: $0.lowercased()) == nil }
+            .filter { !$0.isEmpty }
 
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -186,22 +170,19 @@ struct EntryEditorView: View {
         case .edit(var existing):
             existing.name = cleanName
             existing.path = path
-            existing.kind = kind
             existing.tags = cleanTags
             existing.notes = notes
             existing.includeInGitPage = includeInGitPage
-            store.updateEntry(existing)
+            guard store.updateEntry(existing) else { return }
         case .add:
-            store.addEntry(
-                PathEntry(
-                    name: cleanName,
-                    path: path,
-                    kind: kind,
-                    tags: cleanTags,
-                    notes: notes,
-                    includeInGitPage: includeInGitPage
-                )
+            let entry = PathEntry(
+                name: cleanName,
+                path: path,
+                tags: cleanTags,
+                notes: notes,
+                includeInGitPage: includeInGitPage
             )
+            guard store.addEntry(entry) else { return }
         }
         store.clearPendingDraft()
         dismiss()

@@ -20,10 +20,19 @@ enum PersistenceService {
         }
         do {
             let raw = try Data(contentsOf: dataURL)
-            if let data = try? JSONDecoder().decode(AppData.self, from: raw) {
-                return data
+            // No backward compatibility: anything without the current schema
+            // version is discarded (settings and entries included).
+            struct VersionProbe: Decodable {
+                var dataVersion: Int?
             }
-            return migrateLegacy(raw) ?? .empty
+            let probe = try JSONDecoder().decode(VersionProbe.self, from: raw)
+            guard probe.dataVersion == AppData.currentVersion else {
+                // Outdated schema: discard it (no migration) and write a fresh
+                // empty store so we don't retry on every launch.
+                save(.empty)
+                return .empty
+            }
+            return try JSONDecoder().decode(AppData.self, from: raw)
         } catch {
             return .empty
         }
@@ -36,76 +45,5 @@ enum PersistenceService {
             let data = try encoder.encode(appData)
             try data.write(to: dataURL, options: .atomic)
         } catch {}
-    }
-
-    /// Migrate old project/workspace split format.
-    private static func migrateLegacy(_ raw: Data) -> AppData? {
-        struct LegacyProject: Codable {
-            var id: UUID
-            var name: String
-            var path: String
-            var notes: String?
-            var tags: [String]?
-            var lastOpenedAt: Date?
-            var createdAt: Date?
-        }
-        struct LegacyWorkspace: Codable {
-            var id: UUID
-            var name: String
-            var theme: String?
-            var notes: String?
-            var createdAt: Date?
-            var lastOpenedAt: Date?
-        }
-        struct LegacyData: Codable {
-            var projects: [LegacyProject]?
-            var workspaces: [LegacyWorkspace]?
-            var settings: AppSettings?
-            var selectedProjectID: UUID?
-        }
-
-        guard let legacy = try? JSONDecoder().decode(LegacyData.self, from: raw) else {
-            return nil
-        }
-
-        var entries: [PathEntry] = []
-        for p in legacy.projects ?? [] {
-            entries.append(
-                PathEntry(
-                    id: p.id,
-                    name: p.name,
-                    path: p.path,
-                    kind: .project,
-                    tags: p.tags ?? [],
-                    notes: p.notes ?? "",
-                    lastOpenedAt: p.lastOpenedAt,
-                    createdAt: p.createdAt ?? Date()
-                )
-            )
-        }
-        for w in legacy.workspaces ?? [] {
-            var tags: [String] = []
-            if let theme = w.theme, !theme.isEmpty { tags.append(theme) }
-            entries.append(
-                PathEntry(
-                    id: w.id,
-                    name: w.name,
-                    path: "",
-                    kind: .workspace,
-                    tags: tags,
-                    notes: w.notes ?? "",
-                    lastOpenedAt: w.lastOpenedAt,
-                    createdAt: w.createdAt ?? Date()
-                )
-            )
-        }
-
-        return AppData(
-            entries: entries,
-            settings: legacy.settings ?? .default,
-            selectedEntryID: legacy.selectedProjectID,
-            selectedKind: nil,
-            selectedTag: nil
-        )
     }
 }

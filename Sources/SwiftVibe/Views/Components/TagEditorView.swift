@@ -65,7 +65,6 @@ struct TagEditorView: View {
     private var canAdd: Bool {
         let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return false }
-        guard PathKind(rawValue: value.lowercased()) == nil else { return false }
         return !tags.contains { $0.caseInsensitiveCompare(value) == .orderedSame }
     }
 
@@ -80,7 +79,6 @@ struct TagEditorView: View {
     private func append(_ value: String) {
         let cleaned = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return }
-        guard PathKind(rawValue: cleaned.lowercased()) == nil else { return }
         guard !tags.contains(where: { $0.caseInsensitiveCompare(cleaned) == .orderedSame }) else { return }
         tags.append(cleaned)
     }

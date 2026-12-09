@@ -5,6 +5,7 @@ struct MainWindowView: View {
     @EnvironmentObject private var store: AppStore
     @State private var isDropTargeted = false
     @State private var editor: EntryEditorPresentation?
+    @State private var groupPrompt: GroupPrompt?
 
 var body: some View {
         Group {
@@ -60,10 +61,13 @@ var body: some View {
         .sheet(item: editorBinding) { presentation in
             EntryEditorView(
                 presentation: presentation,
-                selectedKind: store.data.selectedKind,
                 selectedTag: store.data.selectedTag
             )
             .environmentObject(store)
+        }
+        .sheet(item: $groupPrompt) { prompt in
+            groupSheet(for: prompt)
+                .environmentObject(store)
         }
         .frame(minWidth: 960, minHeight: 600)
         .preferredColorScheme(store.data.settings.theme.colorScheme)
@@ -149,9 +153,129 @@ var body: some View {
                     store.setMainContentMode(.git)
                 }
             }
+
+            Section(store.localization.text("nav.workspaces")) {
+                ForEach(store.data.groups) { group in
+                    FilterRow(
+                        title: group.name,
+                        systemImage: "square.stack.3d.up",
+                        count: store.entryCount(in: group),
+                        isSelected: store.mainContentMode == .library
+                            && store.libraryScope == .group(group.id)
+                    ) {
+                        store.setMainContentMode(.library)
+                        store.setLibraryScope(.group(group.id))
+                    }
+                    .contextMenu {
+                        Button(store.localization.text("group.rename")) {
+                            groupPrompt = .rename(group)
+                        }
+                        Divider()
+                        Button(store.localization.text("group.delete"), role: .destructive) {
+                            store.deleteGroup(group.id)
+                        }
+                    }
+                    .onDrop(of: [UTType.text, UTType.fileURL], isTargeted: nil) { providers in
+                        handleGroupDrop(providers, into: group.id)
+                    }
+                }
+
+                Button {
+                    groupPrompt = .create
+                } label: {
+                    Label(store.localization.text("group.new"), systemImage: "plus")
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
         .listStyle(.sidebar)
         .navigationBarBackButtonHidden(true)
+    }
+
+    private func handleGroupDrop(_ providers: [NSItemProvider], into groupID: UUID) -> Bool {
+        guard !providers.isEmpty else { return false }
+        for provider in providers {
+            if provider.hasItemConformingToTypeIdentifier(UTType.text.identifier) {
+                // An entry dragged out of the list: link it to this workspace.
+                _ = provider.loadObject(ofClass: NSString.self) { object, _ in
+                    guard let raw = object as? NSString,
+                          let entryID = UUID(uuidString: raw as String) else { return }
+                    DispatchQueue.main.async {
+                        store.addEntry(entryID, toGroup: groupID)
+                    }
+                }
+            } else if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+                // A folder dropped from Finder: add it to the library and link
+                // it to this workspace in one step.
+                provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                    let url: URL? = {
+                        if let data = item as? Data {
+                            return URL(dataRepresentation: data, relativeTo: nil)
+                        }
+                        if let url = item as? URL {
+                            return url
+                        }
+                        if let str = item as? String {
+                            return URL(fileURLWithPath: str)
+                        }
+                        return nil
+                    }()
+
+                    guard let url else { return }
+                    DispatchQueue.main.async {
+                        var isDir: ObjCBool = false
+                        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir),
+                              isDir.boolValue else { return }
+                        let expanded = (url.path as NSString).expandingTildeInPath
+                        guard PathEntry.isGitRepository(at: expanded) else {
+                            store.showToast(store.localization.text("drop.not.git"))
+                            return
+                        }
+
+                        if !store.data.entries.contains(where: { $0.path == expanded }) {
+                            guard store.addEntryDirectly(path: expanded, autoJoinActiveGroup: false),
+                                  let entry = store.data.entries.first(where: { $0.path == expanded }) else { return }
+                            store.addEntry(entry.id, toGroup: groupID)
+                            store.showToast(
+                                store.localization.text("drop.added")
+                                    .replacingOccurrences(of: "{n}", with: "1")
+                            )
+                        } else if let entry = store.data.entries.first(where: { $0.path == expanded }) {
+                            store.addEntry(entry.id, toGroup: groupID)
+                        }
+                    }
+                }
+            }
+        }
+        return true
+    }
+
+    @ViewBuilder
+    private func groupSheet(for prompt: GroupPrompt) -> some View {
+        switch prompt {
+        case .create:
+            GroupNameSheet(
+                title: store.localization.text("group.new.title"),
+                actionTitle: store.localization.text("action.create"),
+                initialName: ""
+            ) { name in
+                if let id = store.createGroup(name: name) {
+                    store.setMainContentMode(.library)
+                    store.setLibraryScope(.group(id))
+                }
+            }
+        case .rename(let group):
+            GroupNameSheet(
+                title: store.localization.text("group.rename.title"),
+                actionTitle: store.localization.text("action.save"),
+                initialName: group.name
+            ) { name in
+                store.renameGroup(group.id, to: name)
+            }
+        }
     }
 
     private var editorBinding: Binding<EntryEditorPresentation?> {
@@ -223,6 +347,77 @@ private struct FilterRow: View {
                 }
             }
         )
+    }
+}
+
+private enum GroupPrompt: Identifiable {
+    case create
+    case rename(PathGroup)
+
+    var id: String {
+        switch self {
+        case .create: return "create"
+        case .rename(let group): return "rename-\(group.id.uuidString)"
+        }
+    }
+}
+
+private struct GroupNameSheet: View {
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.dismiss) private var dismiss
+
+    let title: String
+    let actionTitle: String
+    let onSave: (String) -> Void
+
+    @State private var name: String
+
+    init(
+        title: String,
+        actionTitle: String,
+        initialName: String,
+        onSave: @escaping (String) -> Void
+    ) {
+        self.title = title
+        self.actionTitle = actionTitle
+        self.onSave = onSave
+        _name = State(initialValue: initialName)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title)
+                .font(.headline)
+
+            TextField(
+                "",
+                text: $name,
+                prompt: Text(store.localization.text("group.name"))
+            )
+            .textFieldStyle(.roundedBorder)
+            .onSubmit(save)
+
+            HStack {
+                Spacer()
+                Button(store.localization.text("action.cancel")) {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+                Button(actionTitle, action: save)
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 340)
+    }
+
+    private func save() {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        onSave(trimmed)
+        dismiss()
     }
 }
 

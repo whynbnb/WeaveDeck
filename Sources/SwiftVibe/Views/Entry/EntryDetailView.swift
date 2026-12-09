@@ -82,7 +82,6 @@ private struct EntryDetailContent: View {
                     Text(entry.name)
                         .font(.headline)
                         .lineLimit(1)
-                    KindTag(kind: entry.kind, L: store.localization)
                 }
                 if !entry.path.isEmpty {
                     Text(entry.displayPath)
@@ -347,10 +346,6 @@ private struct EntryDetailContent: View {
     private var entryOverviewSection: some View {
         GroupBox(store.localization.text("detail.repo")) {
             VStack(alignment: .leading, spacing: 8) {
-                detailRow(
-                    store.localization.text("field.kind"),
-                    store.localization.text(entry.kind.displayKey)
-                )
                 if entry.path.isEmpty {
                     detailRow(store.localization.text("field.path"), store.localization.text("status.missing"))
                 } else {

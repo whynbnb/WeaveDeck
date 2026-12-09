@@ -80,8 +80,8 @@ struct WorkspaceBrowserView: View {
                                 .foregroundStyle(
                                     selectedNode?.id == node.id ? Color.accentColor : Color.primary
                                 )
-                            if node.isDirectory, store.isProjectEntry(at: node.path) {
-                                Text(store.localization.text("kind.project"))
+                            if node.isDirectory, store.isEntry(at: node.path) {
+                                Text(store.localization.text("workspace.in.library"))
                                     .font(.caption2.weight(.medium))
                                     .padding(.horizontal, 4)
                                     .padding(.vertical, 1)
@@ -91,7 +91,7 @@ struct WorkspaceBrowserView: View {
                             }
                             Spacer(minLength: 0)
                             if node.isDirectory, hoveredNodeID == node.id {
-                                if store.isProjectEntry(at: node.path) {
+                                if store.isEntry(at: node.path) {
                                     Button {
                                         if let entry = store.data.entries.first(where: {
                                             $0.path == (node.path as NSString).expandingTildeInPath
@@ -103,14 +103,16 @@ struct WorkspaceBrowserView: View {
                                     }
                                     .buttonStyle(.borderless)
                                     .help(store.localization.text("workspace.action.open.library"))
-                                } else if !store.wouldNestProject(at: node.path) {
+                                } else if PathEntry.isGitRepository(at: node.path) {
                                     Button {
                                         // One-click add (no form). Edit later if needed.
-                                        if store.addEntryDirectly(path: node.path, kind: .project) {
+                                        if store.addEntryDirectly(path: node.path) {
                                             store.showToast(
                                                 store.localization.text("drop.added")
                                                     .replacingOccurrences(of: "{n}", with: "1")
                                             )
+                                        } else {
+                                            store.showToast(store.localization.text("drop.not.git"))
                                         }
                                     } label: {
                                         Image(systemName: "plus.circle")
@@ -137,12 +139,9 @@ struct WorkspaceBrowserView: View {
                     .contextMenu {
                         if node.isDirectory {
                             Button(store.localization.text("workspace.action.add.library")) {
-                                store.beginAddEntry(
-                                    path: node.path,
-                                    kind: .project
-                                )
+                                store.beginAddEntry(path: node.path)
                             }
-                            .disabled(store.wouldNestProject(at: node.path))
+                            .disabled(!PathEntry.isGitRepository(at: node.path))
                             if store.isHerdrActive {
                                 Button(store.localization.text("action.open.herdr")) {
                                     store.openPathInHerdr(path: node.path)

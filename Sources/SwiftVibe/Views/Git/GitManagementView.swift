@@ -248,7 +248,7 @@ private struct GitRepoCard: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: entry.kind.systemImage)
+            Image(systemName: "folder")
                 .foregroundStyle(Color.accentColor)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {

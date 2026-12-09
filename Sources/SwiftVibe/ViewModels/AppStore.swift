@@ -43,9 +43,10 @@ final class AppStore: ObservableObject {
     }
 
     /// Library sub-scope in the sidebar.
-    enum LibraryScope: String, Equatable {
+    enum LibraryScope: Equatable {
         case all
         case favorites
+        case group(UUID)
     }
 
     /// Local git snapshot + optional Gitea/Forgejo API status (in-memory only).
@@ -81,21 +82,11 @@ final class AppStore: ObservableObject {
         var isSyncing: Bool = false
     }
 
-    /// A workspace groups its contained project entries as children.
-    struct EntryTreeNode: Identifiable {
-        let entry: PathEntry
-        var children: [EntryTreeNode]?
-        var id: UUID { entry.id }
-    }
-
     struct EntryDraft: Equatable, Identifiable {
         let id = UUID()
         var path: String
         var name: String
-        var kind: PathKind
         var tags: [String] = []
-        /// nil = derive from kind (workspace → false).
-        var includeInGitPage: Bool? = nil
     }
 
     /// In-memory herdr status; menu reads this only.
@@ -138,7 +129,6 @@ final class AppStore: ObservableObject {
             for tag in entry.tags {
                 let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !trimmed.isEmpty else { continue }
-                guard PathKind(rawValue: trimmed.lowercased()) == nil else { continue }
                 let key = trimmed.lowercased()
                 map[key, default: 0] += 1
                 if display[key] == nil { display[key] = trimmed }
@@ -157,10 +147,6 @@ final class AppStore: ObservableObject {
         tagCounts.map(\.tag)
     }
 
-    func count(forKind kind: PathKind) -> Int {
-        data.entries.filter { $0.kind == kind }.count
-    }
-
     /// Favorited entries, newest-activity first.
     var favoriteEntries: [PathEntry] {
         data.entries
@@ -168,6 +154,21 @@ final class AppStore: ObservableObject {
             .sorted {
                 ($0.lastOpenedAt ?? $0.createdAt) > ($1.lastOpenedAt ?? $1.createdAt)
             }
+    }
+
+    /// The logical workspace currently selected in the sidebar, if any.
+    var activeGroup: PathGroup? {
+        guard case .group(let id) = libraryScope else { return nil }
+        return data.groups.first { $0.id == id }
+    }
+
+    func entryCount(in group: PathGroup) -> Int {
+        let ids = Set(group.entryIDs)
+        return data.entries.filter { ids.contains($0.id) }.count
+    }
+
+    func isEntry(_ entryID: UUID, inGroup groupID: UUID) -> Bool {
+        data.groups.first(where: { $0.id == groupID })?.entryIDs.contains(entryID) ?? false
     }
 
     func setLibraryScope(_ scope: LibraryScope) {
@@ -182,19 +183,74 @@ final class AppStore: ObservableObject {
         }
     }
 
+    // MARK: - Logical workspaces
+
+    @discardableResult
+    func createGroup(name: String) -> UUID? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let group = PathGroup(name: trimmed)
+        mutate { $0.groups.append(group) }
+        return group.id
+    }
+
+    func renameGroup(_ id: UUID, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        mutate { data in
+            guard let idx = data.groups.firstIndex(where: { $0.id == id }) else { return }
+            data.groups[idx].name = trimmed
+        }
+    }
+
+    func deleteGroup(_ id: UUID) {
+        mutate { data in
+            data.groups.removeAll { $0.id == id }
+        }
+        if case .group(let current) = libraryScope, current == id {
+            libraryScope = .all
+        }
+    }
+
+    func addEntry(_ entryID: UUID, toGroup groupID: UUID) {
+        guard !isEntry(entryID, inGroup: groupID) else { return }
+        mutate { data in
+            guard let idx = data.groups.firstIndex(where: { $0.id == groupID }) else { return }
+            data.groups[idx].entryIDs.append(entryID)
+        }
+    }
+
+    func removeEntry(_ entryID: UUID, fromGroup groupID: UUID) {
+        mutate { data in
+            guard let idx = data.groups.firstIndex(where: { $0.id == groupID }) else { return }
+            data.groups[idx].entryIDs.removeAll { $0 == entryID }
+        }
+    }
+
+    func toggleGroupMembership(entryID: UUID, groupID: UUID) {
+        if isEntry(entryID, inGroup: groupID) {
+            removeEntry(entryID, fromGroup: groupID)
+        } else {
+            addEntry(entryID, toGroup: groupID)
+        }
+    }
+
     var filteredEntries: [PathEntry] {
         var list = data.entries.sorted {
             if $0.isFavorite != $1.isFavorite { return $0.isFavorite }
             return ($0.lastOpenedAt ?? $0.createdAt) > ($1.lastOpenedAt ?? $1.createdAt)
         }
 
-        if libraryScope == .favorites {
+        switch libraryScope {
+        case .all:
+            break
+        case .favorites:
             list = list.filter { $0.isFavorite }
+        case .group(let id):
+            let ids = Set(data.groups.first(where: { $0.id == id })?.entryIDs ?? [])
+            list = list.filter { ids.contains($0.id) }
         }
 
-        if let kind = data.selectedKind {
-            list = list.filter { $0.kind == kind }
-        }
         if let tag = data.selectedTag, !tag.isEmpty {
             list = list.filter { $0.tags.contains(where: { $0.caseInsensitiveCompare(tag) == .orderedSame }) }
         }
@@ -205,42 +261,8 @@ final class AppStore: ObservableObject {
             $0.name.lowercased().contains(q) ||
             $0.path.lowercased().contains(q) ||
             $0.notes.lowercased().contains(q) ||
-            $0.tags.joined(separator: " ").lowercased().contains(q) ||
-            $0.kind.rawValue.lowercased().contains(q)
+            $0.tags.joined(separator: " ").lowercased().contains(q)
         }
-    }
-
-    /// Tree view of filtered entries: workspaces group their contained
-    /// projects as children; standalone projects are top-level leaves.
-    /// When a type filter excludes workspaces, all projects become leaves.
-    var entryTree: [EntryTreeNode] {
-        let entries = filteredEntries
-        let workspaces = entries.filter { $0.kind == .workspace }
-
-        // Pre-compute which projects are children of a workspace.
-        var childIDs = Set<UUID>()
-        for ws in workspaces {
-            let wsPath = (ws.path as NSString).expandingTildeInPath
-            for proj in entries where proj.kind == .project {
-                let p = (proj.path as NSString).expandingTildeInPath
-                if p.hasPrefix(wsPath + "/") { childIDs.insert(proj.id) }
-            }
-        }
-
-        var nodes: [EntryTreeNode] = []
-        for entry in entries {
-            if entry.kind == .workspace {
-                let wsPath = (entry.path as NSString).expandingTildeInPath
-                let kids = entries.filter { proj in
-                    guard proj.kind == .project else { return false }
-                    return ((proj.path as NSString).expandingTildeInPath).hasPrefix(wsPath + "/")
-                }.map { EntryTreeNode(entry: $0, children: nil) }
-                nodes.append(EntryTreeNode(entry: entry, children: kids.isEmpty ? nil : kids))
-            } else if entry.kind == .project, !childIDs.contains(entry.id) {
-                nodes.append(EntryTreeNode(entry: entry, children: nil))
-            }
-        }
-        return nodes
     }
 
     /// Recently opened (legacy helper).
@@ -328,12 +350,6 @@ final class AppStore: ObservableObject {
         searchText = text
     }
 
-    func setSelectedKind(_ kind: PathKind?) {
-        mutate {
-            $0.selectedKind = kind
-        }
-    }
-
     func setSelectedTag(_ tag: String?) {
         mutate {
             $0.selectedTag = tag
@@ -342,36 +358,18 @@ final class AppStore: ObservableObject {
 
     func clearFilters() {
         mutate {
-            $0.selectedKind = nil
             $0.selectedTag = nil
         }
     }
 
-    /// Whether adding a project at `path` would nest inside or contain an
-    /// existing project entry. Projects may live inside a workspace, but
-    /// a project cannot contain or be contained by another project.
-    func wouldNestProject(at path: String) -> Bool {
+    /// Whether an entry already exists at this exact path.
+    func isEntry(at path: String) -> Bool {
         let expanded = (path as NSString).expandingTildeInPath
-        for entry in data.entries where entry.kind == .project {
-            let entryPath = (entry.path as NSString).expandingTildeInPath
-            if expanded == entryPath { continue } // exact duplicate handled elsewhere
-            // New project is inside an existing project, or would contain one.
-            if expanded.hasPrefix(entryPath + "/") || entryPath.hasPrefix(expanded + "/") {
-                return true
-            }
-        }
-        return false
-    }
-
-    /// Whether a project entry already exists at this exact path.
-    func isProjectEntry(at path: String) -> Bool {
-        let expanded = (path as NSString).expandingTildeInPath
-        return data.entries.contains { $0.path == expanded && $0.kind == .project }
+        return data.entries.contains { $0.path == expanded }
     }
 
     /// Open add sheet with a dropped (or otherwise provided) directory path.
-    /// - Parameter includeInGitPage: override Git board visibility (workspace children default off).
-    func beginAddEntry(path: String, kind: PathKind? = nil, includeInGitPage: Bool? = nil) {
+    func beginAddEntry(path: String) {
         let expanded = (path as NSString).expandingTildeInPath
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: expanded, isDirectory: &isDir), isDir.boolValue else {
@@ -384,11 +382,8 @@ final class AppStore: ObservableObject {
             return
         }
 
-        let resolvedKind = kind ?? data.selectedKind ?? .project
-
-        // Projects can't nest inside or contain other projects.
-        if resolvedKind == .project, wouldNestProject(at: expanded) {
-            showToast(localization.text("project.nested"))
+        guard PathEntry.isGitRepository(at: expanded) else {
+            showToast(localization.text("drop.not.git"))
             return
         }
 
@@ -400,9 +395,7 @@ final class AppStore: ObservableObject {
         pendingNewEntryDraft = EntryDraft(
             path: expanded,
             name: URL(fileURLWithPath: expanded).lastPathComponent,
-            kind: resolvedKind,
-            tags: draftTags,
-            includeInGitPage: includeInGitPage
+            tags: draftTags
         )
     }
 
@@ -411,30 +404,30 @@ final class AppStore: ObservableObject {
     }
 
     /// Add a directory as an entry immediately with sensible defaults (no form).
-    /// Used by drag-and-drop and the workspace browser's one-click add.
+    /// Used by drag-and-drop and the directory browser's one-click add.
+    /// - Parameter autoJoinActiveGroup: join the currently selected logical
+    ///   workspace (default). Pass false when the drop target names its own group.
     @discardableResult
-    func addEntryDirectly(path: String, kind: PathKind = .project) -> Bool {
+    func addEntryDirectly(path: String, autoJoinActiveGroup: Bool = true) -> Bool {
         let expanded = (path as NSString).expandingTildeInPath
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: expanded, isDirectory: &isDir), isDir.boolValue else {
             return false
         }
         guard !data.entries.contains(where: { $0.path == expanded }) else { return false }
-        if kind == .project, wouldNestProject(at: expanded) { return false }
+        guard PathEntry.isGitRepository(at: expanded) else { return false }
 
         var tags: [String] = []
         if let tag = data.selectedTag { tags = [tag] }
 
-        addEntry(
+        return addEntry(
             PathEntry(
                 name: URL(fileURLWithPath: expanded).lastPathComponent,
                 path: expanded,
-                kind: kind,
-                tags: tags,
-                includeInGitPage: kind != .workspace
-            )
+                tags: tags
+            ),
+            joiningActiveGroup: autoJoinActiveGroup
         )
-        return true
     }
 
     func handleDroppedURLs(_ urls: [URL]) {
@@ -448,13 +441,22 @@ final class AppStore: ObservableObject {
         }
 
         var added = 0
-        for url in directories where addEntryDirectly(path: url.path) {
-            added += 1
+        var rejectedNonGit = 0
+        for url in directories {
+            let expanded = (url.path as NSString).expandingTildeInPath
+            if data.entries.contains(where: { $0.path == expanded }) { continue }
+            if !PathEntry.isGitRepository(at: expanded) {
+                rejectedNonGit += 1
+                continue
+            }
+            if addEntryDirectly(path: expanded) { added += 1 }
         }
 
         if added > 0 {
             let template = localization.text("drop.added")
             showToast(template.replacingOccurrences(of: "{n}", with: "\(added)"))
+        } else if rejectedNonGit > 0 {
+            showToast(localization.text("drop.not.git"))
         } else {
             showToast(localization.text("drop.duplicate"))
         }
@@ -471,39 +473,55 @@ final class AppStore: ObservableObject {
         }
     }
 
-    func addEntry(_ entry: PathEntry) {
+    /// Add a library entry. Only git working trees are accepted.
+    @discardableResult
+    func addEntry(_ entry: PathEntry, joiningActiveGroup: Bool = true) -> Bool {
+        guard entry.isGitRepository else {
+            showToast(localization.text("drop.not.git"))
+            return false
+        }
+        let activeGroupID: UUID? = {
+            guard joiningActiveGroup else { return nil }
+            if case .group(let id) = libraryScope { return id }
+            return nil
+        }()
         mutate { data in
             data.entries.append(entry)
             data.selectedEntryID = entry.id
+            // Adding while a logical workspace is selected joins it directly.
+            if let activeGroupID,
+               let idx = data.groups.firstIndex(where: { $0.id == activeGroupID }) {
+                data.groups[idx].entryIDs.append(entry.id)
+            }
         }
+        return true
     }
 
-    func updateEntry(_ entry: PathEntry) {
+    /// Update an entry. Only git working trees are accepted.
+    @discardableResult
+    func updateEntry(_ entry: PathEntry) -> Bool {
+        guard entry.isGitRepository else {
+            showToast(localization.text("drop.not.git"))
+            return false
+        }
         mutate { data in
             guard let idx = data.entries.firstIndex(where: { $0.id == entry.id }) else { return }
             data.entries[idx] = entry
         }
+        return true
     }
 
     func deleteEntry(_ id: UUID) {
-        var removedIDs: Set<UUID> = [id]
         mutate { data in
-            // Cascade: deleting a workspace also removes its nested sub-projects
-            // (project entries whose path lives under the workspace), otherwise
-            // they'd be orphaned as top-level leaves.
-            if let ws = data.entries.first(where: { $0.id == id }), ws.kind == .workspace {
-                let wsPath = (ws.path as NSString).expandingTildeInPath
-                for proj in data.entries where proj.kind == .project {
-                    let p = (proj.path as NSString).expandingTildeInPath
-                    if p.hasPrefix(wsPath + "/") { removedIDs.insert(proj.id) }
-                }
+            data.entries.removeAll { $0.id == id }
+            for idx in data.groups.indices {
+                data.groups[idx].entryIDs.removeAll { $0 == id }
             }
-            data.entries.removeAll { removedIDs.contains($0.id) }
-            if removedIDs.contains(data.selectedEntryID ?? UUID()) {
+            if data.selectedEntryID == id {
                 data.selectedEntryID = data.entries.first?.id
             }
         }
-        for rid in removedIDs { gitInfoCache[rid] = nil }
+        gitInfoCache[id] = nil
     }
 
     func openEntry(_ entry: PathEntry) {
@@ -1603,6 +1621,7 @@ final class AppStore: ObservableObject {
 
     func openInLibrary(_ entryID: UUID) {
         mainContentMode = .library
+        libraryScope = .all
         selectEntry(entryID)
     }
 

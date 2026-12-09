@@ -12,15 +12,12 @@ final class LocalizationStore: ObservableObject {
                 "en": "Path Manager",
                 "zh-Hans": "路径管理"
             ],
-            "kind.project": ["en": "Project", "zh-Hans": "项目"],
-            "kind.workspace": ["en": "Workspace", "zh-Hans": "工作区"],
             "nav.library": ["en": "Library", "zh-Hans": "库"],
             "nav.favorites": ["en": "Favorites", "zh-Hans": "收藏"],
             "nav.git": ["en": "Git", "zh-Hans": "Git"],
             "nav.views": ["en": "Views", "zh-Hans": "视图"],
+            "nav.workspaces": ["en": "Workspaces", "zh-Hans": "工作区"],
             "search.placeholder": ["en": "Search", "zh-Hans": "搜索"],
-            "nav.type": ["en": "Type", "zh-Hans": "类型"],
-            "nav.tags": ["en": "Tags", "zh-Hans": "标签"],
             "nav.settings": ["en": "Settings", "zh-Hans": "设置"],
             "git.page.title": ["en": "Git", "zh-Hans": "Git 管理"],
             "git.page.empty": [
@@ -98,7 +95,6 @@ final class LocalizationStore: ObservableObject {
                 "en": "Origin host not in Settings → Git Hosts",
                 "zh-Hans": "origin 主机未在 设置 → Git 主机 中配置"
             ],
-            "filter.all.types": ["en": "All Types", "zh-Hans": "全部类型"],
             "filter.all.tags": ["en": "All Tags", "zh-Hans": "全部标签"],
             "tags.empty": ["en": "No tags yet", "zh-Hans": "暂无标签"],
             "tags.placeholder": ["en": "New tag", "zh-Hans": "新标签"],
@@ -183,17 +179,26 @@ final class LocalizationStore: ObservableObject {
             "action.add.editor": ["en": "Add Editor Manually", "zh-Hans": "手动添加编辑器"],
             "action.set.default": ["en": "Set Default", "zh-Hans": "设为默认"],
             "action.save": ["en": "Save", "zh-Hans": "保存"],
+            "action.create": ["en": "Create", "zh-Hans": "创建"],
             "action.cancel": ["en": "Cancel", "zh-Hans": "取消"],
+            "action.add.to.group": ["en": "Add to Workspace", "zh-Hans": "加入工作区"],
+            "action.remove.from.group": ["en": "Remove from Workspace", "zh-Hans": "移出工作区"],
+            "group.new": ["en": "New Workspace…", "zh-Hans": "新建工作区…"],
+            "group.new.title": ["en": "New Workspace", "zh-Hans": "新建工作区"],
+            "group.rename": ["en": "Rename…", "zh-Hans": "重命名…"],
+            "group.rename.title": ["en": "Rename Workspace", "zh-Hans": "重命名工作区"],
+            "group.delete": ["en": "Delete Workspace", "zh-Hans": "删除工作区"],
+            "group.name": ["en": "Workspace name", "zh-Hans": "工作区名称"],
             "action.choose.folder": ["en": "Choose Folder", "zh-Hans": "选择文件夹"],
             "action.show.window": ["en": "Show Main Window", "zh-Hans": "显示主窗口"],
             "action.quit": ["en": "Quit", "zh-Hans": "退出"],
             "empty.entries": [
-                "en": "No paths yet. Add a project or workspace path to get started.",
-                "zh-Hans": "还没有路径。添加项目或工作区路径开始使用。"
+                "en": "No git repositories yet. Add or drop one to get started.",
+                "zh-Hans": "还没有 Git 仓库。添加或拖入一个开始使用。"
             ],
             "drop.hint": [
-                "en": "Drop folder to add",
-                "zh-Hans": "拖入文件夹以添加"
+                "en": "Drop a git repository to add",
+                "zh-Hans": "拖入 Git 仓库以添加"
             ],
             "drop.invalid": [
                 "en": "Please drop a folder",
@@ -203,6 +208,10 @@ final class LocalizationStore: ObservableObject {
                 "en": "This path is already added",
                 "zh-Hans": "该路径已添加"
             ],
+            "drop.not.git": [
+                "en": "Only git repositories can be added",
+                "zh-Hans": "仅支持添加 Git 仓库"
+            ],
             "drop.added": [
                 "en": "Added {n}",
                 "zh-Hans": "已添加 {n} 个"
@@ -211,24 +220,23 @@ final class LocalizationStore: ObservableObject {
                 "en": "No favorites yet. Star a path to pin it here.",
                 "zh-Hans": "还没有收藏。给路径点星即可置顶到这里。"
             ],
+            "empty.group": [
+                "en": "This workspace has no paths yet. Drag entries here from the list, or add new ones while it is selected.",
+                "zh-Hans": "这个工作区还没有路径。把列表里的条目拖到侧栏工作区，或在选中它时添加新路径。"
+            ],
             "action.favorite": ["en": "Favorite", "zh-Hans": "收藏"],
             "action.unfavorite": ["en": "Unfavorite", "zh-Hans": "取消收藏"],
-            "project.nested": [
-                "en": "Projects can't nest — this folder is inside or contains an existing project",
-                "zh-Hans": "项目不能嵌套 — 该目录位于已有项目内或包含已有项目"
-            ],
             "field.name": ["en": "Name", "zh-Hans": "名称"],
             "field.path": ["en": "Path", "zh-Hans": "路径"],
             "field.notes": ["en": "Notes", "zh-Hans": "备注"],
-            "field.kind": ["en": "Type", "zh-Hans": "类型"],
             "field.tags": ["en": "Tags", "zh-Hans": "标签"],
             "field.include.git.page": [
                 "en": "Show on Git page",
                 "zh-Hans": "显示在 Git 页"
             ],
             "field.include.git.page.hint": [
-                "en": "Workspaces default off (they are project collections). Only Git repos appear on the board.",
-                "zh-Hans": "工作区默认关闭（作为项目集合）。Git 页只显示真正的 Git 仓库。"
+                "en": "Turn off to keep this repository off the Git board.",
+                "zh-Hans": "关闭后该仓库不出现在 Git 页。"
             ],
             "action.show.git.page": ["en": "Show on Git page", "zh-Hans": "显示在 Git 页"],
             "action.hide.git.page": ["en": "Hide from Git page", "zh-Hans": "从 Git 页隐藏"],
@@ -394,7 +402,8 @@ final class LocalizationStore: ObservableObject {
             "workspace.contents": ["en": "Contents", "zh-Hans": "内容"],
             "workspace.scanning": ["en": "Scanning folder…", "zh-Hans": "正在扫描文件夹…"],
             "workspace.refresh": ["en": "Refresh", "zh-Hans": "刷新"],
-            "workspace.empty": ["en": "This workspace folder is empty.", "zh-Hans": "该工作区目录为空。"],
+            "workspace.empty": ["en": "This folder is empty.", "zh-Hans": "该目录为空。"],
+            "workspace.in.library": ["en": "In library", "zh-Hans": "已在库"],
             "workspace.action.add.library": [
                 "en": "Add to Library",
                 "zh-Hans": "加入路径库"

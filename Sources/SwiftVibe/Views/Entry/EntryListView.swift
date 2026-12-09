@@ -4,7 +4,6 @@ struct EntryListView: View {
     @EnvironmentObject private var store: AppStore
     @Binding var editor: EntryEditorPresentation?
     @State private var createRemoteFor: PathEntry?
-    @State private var collapsedWorkspaces: Set<UUID> = []
 
     @ViewBuilder
     private func editorMenuButtons(for entry: PathEntry) -> some View {
@@ -28,10 +27,8 @@ struct EntryListView: View {
         Group {
             if store.filteredEntries.isEmpty {
                 EmptyStateView(
-                    systemImage: store.libraryScope == .favorites ? "star" : "folder.badge.plus",
-                    message: store.localization.text(
-                        store.libraryScope == .favorites ? "empty.favorites" : "empty.entries"
-                    )
+                    systemImage: emptyState.icon,
+                    message: store.localization.text(emptyState.messageKey)
                 )
             } else {
                 entryList
@@ -43,6 +40,17 @@ struct EntryListView: View {
         }
     }
 
+    private var emptyState: (icon: String, messageKey: String) {
+        switch store.libraryScope {
+        case .favorites:
+            return ("star", "empty.favorites")
+        case .group:
+            return ("square.stack.3d.up", "empty.group")
+        case .all:
+            return ("folder.badge.plus", "empty.entries")
+        }
+    }
+
     private var entryList: some View {
         VStack(spacing: 0) {
             filterBar
@@ -51,49 +59,34 @@ struct EntryListView: View {
                 get: { store.data.selectedEntryID },
                 set: { store.selectEntry($0) }
             )) {
-                ForEach(store.entryTree) { node in
-                    if let children = node.children, !children.isEmpty {
-                        DisclosureGroup(isExpanded: workspaceExpandedBinding(node.entry.id)) {
-                            ForEach(children) { child in
-                                rowView(child.entry)
-                            }
-                        } label: {
-                            // Modifiers live on the label itself so they don't bleed
-                            // onto the child rows (a group-level contextMenu would
-                            // override the children's own context menu).
-                            rowView(node.entry)
-                        }
-                        .tag(node.entry.id)
-                    } else {
-                        rowView(node.entry)
-                    }
+                ForEach(store.filteredEntries) { entry in
+                    rowView(entry)
                 }
             }
             .listStyle(.inset)
             // Skip the implicit insert/delete animation for entry changes so rows
             // appear immediately at full height (avoids transient insert-time
-            // clipping). Disclosure expand/collapse is unaffected — it's driven by
-            // collapsedWorkspaces, not entries.count.
+            // clipping).
             .animation(nil, value: store.data.entries.count)
         }
     }
 
-    /// Compact filter bar above the list: type + tag. Replaces the old
-    /// sidebar type/tag sections, freeing the sidebar for view navigation.
+    /// Compact filter bar above the list: active workspace + tag filter.
     private var filterBar: some View {
         HStack(spacing: 10) {
-            Picker("", selection: Binding(
-                get: { store.data.selectedKind },
-                set: { store.setSelectedKind($0) }
-            )) {
-                Text(store.localization.text("filter.all.types")).tag(PathKind?.none)
-                ForEach(PathKind.allCases) { kind in
-                    Text(store.localization.text(kind.displayKey)).tag(PathKind?.some(kind))
-                }
+            if let group = store.activeGroup {
+                Label(group.name, systemImage: "square.stack.3d.up")
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+            } else {
+                Label(
+                    store.localization.text("nav.library"),
+                    systemImage: "books.vertical"
+                )
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
 
             Spacer(minLength: 0)
 
@@ -131,23 +124,12 @@ struct EntryListView: View {
         return store.localization.text("filter.all.tags")
     }
 
-    /// All workspaces start expanded; user can collapse individually.
-    private func workspaceExpandedBinding(_ id: UUID) -> Binding<Bool> {
-        Binding(
-            get: { !collapsedWorkspaces.contains(id) },
-            set: { expanded in
-                if expanded {
-                    collapsedWorkspaces.remove(id)
-                } else {
-                    collapsedWorkspaces.insert(id)
-                }
-            }
-        )
-    }
-
     private func rowView(_ entry: PathEntry) -> some View {
         EntryRow(entry: entry, onOpen: { store.openEntry(entry) })
             .tag(entry.id)
+            .onDrag {
+                NSItemProvider(object: entry.id.uuidString as NSString)
+            }
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 Button(role: .destructive) {
                     store.deleteEntry(entry.id)
@@ -176,6 +158,31 @@ struct EntryListView: View {
                 systemImage: entry.isFavorite ? "star.slash" : "star"
             )
         }
+
+        if !store.data.groups.isEmpty {
+            Menu(store.localization.text("action.add.to.group")) {
+                ForEach(store.data.groups) { group in
+                    Button {
+                        store.toggleGroupMembership(entryID: entry.id, groupID: group.id)
+                    } label: {
+                        if store.isEntry(entry.id, inGroup: group.id) {
+                            Label(group.name, systemImage: "checkmark")
+                        } else {
+                            Text(group.name)
+                        }
+                    }
+                }
+            }
+        }
+
+        if let group = store.activeGroup {
+            Button {
+                store.removeEntry(entry.id, fromGroup: group.id)
+            } label: {
+                Label(store.localization.text("action.remove.from.group"), systemImage: "minus.circle")
+            }
+        }
+
         Divider()
         Button(store.localization.text("action.open.terminal")) {
             store.openEntry(entry)
@@ -226,7 +233,7 @@ private struct EntryRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            Image(systemName: entry.kind.systemImage)
+            Image(systemName: "folder")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .frame(width: 18, alignment: .center)
@@ -245,9 +252,6 @@ private struct EntryRow: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .layoutPriority(1)
-
-                    KindTag(kind: entry.kind, L: store.localization)
-                        .layoutPriority(0.5)
 
                     if !entry.tags.isEmpty {
                         // Tags degrade gracefully when space is tight: show up
@@ -319,24 +323,6 @@ private struct EntryRow: View {
         }
         .buttonStyle(.borderless)
         .help(store.localization.text(help))
-    }
-}
-
-struct KindTag: View {
-    let kind: PathKind
-    @ObservedObject var L: LocalizationStore
-
-    private var color: Color { kind == .workspace ? .purple : .blue }
-
-    var body: some View {
-        Text(L.text(kind.displayKey))
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(.white)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(color, in: Capsule())
     }
 }
 
