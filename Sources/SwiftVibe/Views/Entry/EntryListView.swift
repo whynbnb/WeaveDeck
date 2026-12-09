@@ -46,6 +46,8 @@ struct EntryListView: View {
             return ("star", "empty.favorites")
         case .group:
             return ("square.stack.3d.up", "empty.group")
+        case .folder:
+            return ("folder.badge.gearshape", "empty.folder")
         case .all:
             return ("folder.badge.plus", "empty.entries")
         }
@@ -71,10 +73,21 @@ struct EntryListView: View {
         }
     }
 
-    /// Compact filter bar above the list: active workspace + tag filter.
+    /// Compact filter bar above the list: active scope + tag filter.
     private var filterBar: some View {
         HStack(spacing: 10) {
-            if let group = store.activeGroup {
+            if let folder = store.activeScanFolder {
+                Label(folder.name, systemImage: "folder.badge.gearshape")
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+                Button {
+                    store.rescan(folderID: folder.id)
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .buttonStyle(.borderless)
+                .help(store.localization.text("scan.rescan"))
+            } else if let group = store.activeGroup {
                 Label(group.name, systemImage: "square.stack.3d.up")
                     .font(.subheadline.weight(.medium))
                     .lineLimit(1)

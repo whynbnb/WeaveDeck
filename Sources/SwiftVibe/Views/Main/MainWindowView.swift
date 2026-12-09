@@ -58,12 +58,18 @@ var body: some View {
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             handleDrop(providers)
         }
-        .sheet(item: editorBinding) { presentation in
+        .sheet(item: editorBinding, onDismiss: {
+            store.openQueuedScanIfNeeded()
+        }) { presentation in
             EntryEditorView(
                 presentation: presentation,
                 selectedTag: store.data.selectedTag
             )
             .environmentObject(store)
+        }
+        .sheet(item: $store.scanRequest) { request in
+            ScanRepositoriesView(request: request)
+                .environmentObject(store)
         }
         .sheet(item: $groupPrompt) { prompt in
             groupSheet(for: prompt)
@@ -91,12 +97,26 @@ var body: some View {
         }
         .navigationSplitViewStyle(.balanced)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    store.requestScan()
+                } label: {
+                    Label(
+                        store.localization.text("action.add.directory"),
+                        systemImage: "folder.badge.plus"
+                    )
+                }
+                .help(store.localization.text("action.add.directory"))
+
                 Button {
                     editor = .add(draft: nil)
                 } label: {
-                    Label(store.localization.text("action.add"), systemImage: "plus")
+                    Label(
+                        store.localization.text("action.add.project"),
+                        systemImage: "plus"
+                    )
                 }
+                .help(store.localization.text("action.add.project"))
             }
         }
         .searchable(
@@ -187,6 +207,47 @@ var body: some View {
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+
+            Section(store.localization.text("nav.directories")) {
+                ForEach(store.data.scanFolders) { folder in
+                    FilterRow(
+                        title: folder.name,
+                        systemImage: "folder.badge.gearshape",
+                        count: store.entryCount(inFolder: folder),
+                        isSelected: store.mainContentMode == .library
+                            && store.libraryScope == .folder(folder.id)
+                    ) {
+                        store.setMainContentMode(.library)
+                        store.setLibraryScope(.folder(folder.id))
+                    }
+                    .contextMenu {
+                        Button(store.localization.text("scan.rescan")) {
+                            store.rescan(folderID: folder.id)
+                        }
+                        Divider()
+                        Button(
+                            store.localization.text("scan.remove"),
+                            role: .destructive
+                        ) {
+                            store.removeScanFolder(folder.id)
+                        }
+                    }
+                    .help(folder.path)
+                }
+
+                Button {
+                    store.requestScan()
+                } label: {
+                    Label(
+                        store.localization.text("action.add.directory"),
+                        systemImage: "plus"
+                    )
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }

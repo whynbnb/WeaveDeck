@@ -19,6 +19,16 @@ final class AppStore: ObservableObject {
     @Published private(set) var herdrSessionCache = HerdrSessionCache()
     /// When set, UI presents the add-entry sheet with path prefilled.
     @Published var pendingNewEntryDraft: EntryDraft?
+    /// When set, UI presents the repository scanner sheet.
+    @Published var scanRequest: ScanRequest?
+    private var queuedScanPath: String?
+
+    struct ScanRequest: Identifiable, Equatable {
+        let id = UUID()
+        var path: String
+        /// nil = adding a new directory; otherwise rescan/edit this saved folder.
+        var folderID: UUID?
+    }
 
     /// Floating push/create console: live progress + git log.
     struct PushConsoleState: Equatable {
@@ -47,6 +57,7 @@ final class AppStore: ObservableObject {
         case all
         case favorites
         case group(UUID)
+        case folder(UUID)
     }
 
     /// Local git snapshot + optional Gitea/Forgejo API status (in-memory only).
@@ -162,9 +173,25 @@ final class AppStore: ObservableObject {
         return data.groups.first { $0.id == id }
     }
 
+    /// The saved scan directory currently selected in the sidebar, if any.
+    var activeScanFolder: ScanFolder? {
+        guard case .folder(let id) = libraryScope else { return nil }
+        return data.scanFolders.first { $0.id == id }
+    }
+
     func entryCount(in group: PathGroup) -> Int {
         let ids = Set(group.entryIDs)
         return data.entries.filter { ids.contains($0.id) }.count
+    }
+
+    /// Number of library entries living under a saved scan directory.
+    func entryCount(inFolder folder: ScanFolder) -> Int {
+        let root = (folder.path as NSString).expandingTildeInPath
+        guard !root.isEmpty, root != "/" else { return 0 }
+        return data.entries.filter { entry in
+            let path = (entry.path as NSString).expandingTildeInPath
+            return path == root || path.hasPrefix(root + "/")
+        }.count
     }
 
     func isEntry(_ entryID: UUID, inGroup groupID: UUID) -> Bool {
@@ -249,6 +276,20 @@ final class AppStore: ObservableObject {
         case .group(let id):
             let ids = Set(data.groups.first(where: { $0.id == id })?.entryIDs ?? [])
             list = list.filter { ids.contains($0.id) }
+        case .folder(let id):
+            if let folder = data.scanFolders.first(where: { $0.id == id }) {
+                let root = (folder.path as NSString).expandingTildeInPath
+                if root.isEmpty || root == "/" {
+                    list = []
+                } else {
+                    list = list.filter { entry in
+                        let path = (entry.path as NSString).expandingTildeInPath
+                        return path == root || path.hasPrefix(root + "/")
+                    }
+                }
+            } else {
+                list = []
+            }
         }
 
         if let tag = data.selectedTag, !tag.isEmpty {
@@ -441,24 +482,150 @@ final class AppStore: ObservableObject {
         }
 
         var added = 0
-        var rejectedNonGit = 0
+        var scanRoot: String?
         for url in directories {
             let expanded = (url.path as NSString).expandingTildeInPath
             if data.entries.contains(where: { $0.path == expanded }) { continue }
-            if !PathEntry.isGitRepository(at: expanded) {
-                rejectedNonGit += 1
-                continue
+            if PathEntry.isGitRepository(at: expanded) {
+                if addEntryDirectly(path: expanded) { added += 1 }
+            } else {
+                // Not a repo itself: offer to scan inside it for repositories.
+                scanRoot = expanded
             }
-            if addEntryDirectly(path: expanded) { added += 1 }
+        }
+
+        if let scanRoot {
+            requestScan(path: scanRoot)
+            if added > 0 {
+                let template = localization.text("drop.added")
+                showToast(template.replacingOccurrences(of: "{n}", with: "\(added)"))
+            }
+            return
         }
 
         if added > 0 {
             let template = localization.text("drop.added")
             showToast(template.replacingOccurrences(of: "{n}", with: "\(added)"))
-        } else if rejectedNonGit > 0 {
-            showToast(localization.text("drop.not.git"))
         } else {
             showToast(localization.text("drop.duplicate"))
+        }
+    }
+
+    // MARK: - Repository scanning
+
+    /// Present the add-directory sheet. An empty path lets the user choose a
+    /// folder; on save it becomes a persistent scan directory.
+    func requestScan(path: String = "") {
+        scanRequest = ScanRequest(
+            path: (path as NSString).expandingTildeInPath,
+            folderID: nil
+        )
+    }
+
+    /// Open a saved directory to rescan / adjust depth and exclusions.
+    func rescan(folderID: UUID) {
+        guard let folder = data.scanFolders.first(where: { $0.id == folderID }) else { return }
+        scanRequest = ScanRequest(path: folder.path, folderID: folder.id)
+    }
+
+    /// Queue a scan to open after the currently presented sheet dismisses.
+    func queueScan(path: String) {
+        queuedScanPath = (path as NSString).expandingTildeInPath
+    }
+
+    func openQueuedScanIfNeeded() {
+        guard let path = queuedScanPath else { return }
+        queuedScanPath = nil
+        requestScan(path: path)
+    }
+
+    /// Create or update a saved scan directory. If a folder with the same path
+    /// already exists, that one is updated instead of duplicated.
+    @discardableResult
+    func saveScanFolder(
+        id: UUID?,
+        name: String,
+        path: String,
+        depth: Int,
+        excludes: [String]
+    ) -> UUID? {
+        let expanded = (path as NSString).expandingTildeInPath
+        var isDir: ObjCBool = false
+        guard !expanded.isEmpty,
+              FileManager.default.fileExists(atPath: expanded, isDirectory: &isDir),
+              isDir.boolValue else {
+            showToast(localization.text("scan.invalid.folder"))
+            return nil
+        }
+
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedName = trimmedName.isEmpty
+            ? URL(fileURLWithPath: expanded).lastPathComponent
+            : trimmedName
+        var seen = Set<String>()
+        let cleanedExcludes = excludes
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .filter { seen.insert($0.lowercased()).inserted }
+
+        var resultID = id
+        mutate { data in
+            let index = id.flatMap { target in
+                data.scanFolders.firstIndex(where: { $0.id == target })
+            } ?? data.scanFolders.firstIndex(where: { $0.path == expanded })
+
+            if let index {
+                data.scanFolders[index].name = resolvedName
+                data.scanFolders[index].path = expanded
+                data.scanFolders[index].depth = AppSettings.clampScanDepth(depth)
+                data.scanFolders[index].excludeNames = cleanedExcludes
+                data.scanFolders[index].lastScannedAt = Date()
+                resultID = data.scanFolders[index].id
+            } else {
+                let folder = ScanFolder(
+                    name: resolvedName,
+                    path: expanded,
+                    depth: depth,
+                    excludeNames: cleanedExcludes,
+                    lastScannedAt: Date()
+                )
+                data.scanFolders.append(folder)
+                resultID = folder.id
+            }
+        }
+        return resultID
+    }
+
+    /// Remove a saved directory (library entries are kept).
+    func removeScanFolder(_ id: UUID) {
+        mutate { data in
+            data.scanFolders.removeAll { $0.id == id }
+        }
+        if case .folder(let current) = libraryScope, current == id {
+            libraryScope = .all
+        }
+    }
+
+    /// Add scanned repositories, joining the active workspace if any.
+    /// Returns how many new entries were added.
+    @discardableResult
+    func addDiscoveredRepos(_ paths: [String]) -> Int {
+        var added = 0
+        for path in paths where addEntryDirectly(path: path) {
+            added += 1
+        }
+        return added
+    }
+
+    func saveScanSettings(depth: Int, excludes: [String]) {
+        var seen = Set<String>()
+        let cleaned = excludes
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .filter { seen.insert($0.lowercased()).inserted }
+        mutate { data in
+            data.settings.scanDepth = AppSettings.clampScanDepth(depth)
+            data.settings.scanExcludeNames = cleaned
         }
     }
 
@@ -485,6 +652,20 @@ final class AppStore: ObservableObject {
             if case .group(let id) = libraryScope { return id }
             return nil
         }()
+        // If a directory scope is active and the new entry lives outside it,
+        // switch back to the full library so the addition is visible.
+        var leaveFolderScope = false
+        if case .folder(let id) = libraryScope,
+           let folder = data.scanFolders.first(where: { $0.id == id }) {
+            let root = (folder.path as NSString).expandingTildeInPath
+            let path = (entry.path as NSString).expandingTildeInPath
+            if root.isEmpty || root == "/" {
+                leaveFolderScope = true
+            } else if !(path == root || path.hasPrefix(root + "/")) {
+                leaveFolderScope = true
+            }
+        }
+
         mutate { data in
             data.entries.append(entry)
             data.selectedEntryID = entry.id
@@ -493,6 +674,9 @@ final class AppStore: ObservableObject {
                let idx = data.groups.firstIndex(where: { $0.id == activeGroupID }) {
                 data.groups[idx].entryIDs.append(entry.id)
             }
+        }
+        if leaveFolderScope {
+            libraryScope = .all
         }
         return true
     }

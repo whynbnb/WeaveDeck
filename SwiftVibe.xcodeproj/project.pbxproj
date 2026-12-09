@@ -10,6 +10,7 @@
 		03F9AFF9B644D0852B698DB1 /* TerminalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C0DF39F320042464E1A8F34 /* TerminalApp.swift */; };
 		127705149F576ACAA6B28D42 /* FileSystemNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95AF7BCFB75451A2634DA2A4 /* FileSystemNode.swift */; };
 		1E8C29C431865725A4B7FF21 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64ED67111D9EDE7B56B01424 /* SettingsView.swift */; };
+		2033796B3FB948680C4505D2 /* ScanRepositoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CC39631A82AA4DDD4175298 /* ScanRepositoriesView.swift */; };
 		20857ED21E089D47BF16164D /* EmptyStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D90A71A83B74269832C961FB /* EmptyStateView.swift */; };
 		2909B1C5536525321D6CC7AC /* GitHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 184F6376DE4D89744A831E74 /* GitHost.swift */; };
 		2FC49711C8516460403CF8E7 /* DirectoryScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B20994DA0C5704379EEDEAB /* DirectoryScanner.swift */; };
@@ -22,6 +23,7 @@
 		5BA83CDE60882F78C55CD75D /* GiteaClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99CE05F8A9B2BB3A6B059812 /* GiteaClient.swift */; };
 		6C60DA77D79CCFECD8E44DAB /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61F3BB981BF5147160008B74 /* AppSettings.swift */; };
 		6EDCF5325835ADDAEE28E0F3 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54126BCCC4EDCF4C49D132C7 /* KeychainStore.swift */; };
+		7106073E5676390D655071BF /* GitRepoScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15C0F278432ED8C505D9744F /* GitRepoScanner.swift */; };
 		78171FECD4EAF2EA4201BDD8 /* ToastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF3BA4286FC249B7AA9B1A63 /* ToastView.swift */; };
 		7DB4EE97CB6EF0EC4E6CF2CB /* TerminalScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E7C4B4989B506C6BC0C30F0 /* TerminalScanner.swift */; };
 		7E1244CB306FE5AD6F9E666A /* EditorApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCEF3B0F4E9CDCC59C5139D /* EditorApp.swift */; };
@@ -37,6 +39,7 @@
 		CE9F87BF5397C6F63744A4DA /* EditorLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4229B0A9DD30EA69A1CF0D79 /* EditorLauncher.swift */; };
 		DB672C1B28EF19056950FDEE /* TerminalLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54A4A8B87ABCC4EB9AFC4D73 /* TerminalLauncher.swift */; };
 		E0C829171E7B4240BFBC0E9C /* WindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C9D9F4A7C2EC9F431B28956 /* WindowManager.swift */; };
+		E0DF424A3D5B150DB115381F /* PushConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17DCB1361CC63CDF34E1C29 /* PushConsoleView.swift */; };
 		E5FC53F07EE736F9F38A38E2 /* WorkspaceBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 003E5DCE4638ACE443CC0ED9 /* WorkspaceBrowserView.swift */; };
 		EC3AC71724A3B0EEA0DF554D /* EntryDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD3262F5150D784645FFF61F /* EntryDetailView.swift */; };
 		EF0BB4A82FED0067C698D4EA /* PersistenceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53E82F46985012B2CC901782 /* PersistenceService.swift */; };
@@ -47,6 +50,7 @@
 
 /* Begin PBXFileReference section */
 		003E5DCE4638ACE443CC0ED9 /* WorkspaceBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceBrowserView.swift; sourceTree = "<group>"; };
+		15C0F278432ED8C505D9744F /* GitRepoScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitRepoScanner.swift; sourceTree = "<group>"; };
 		184F6376DE4D89744A831E74 /* GitHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHost.swift; sourceTree = "<group>"; };
 		1B95B1723C933D4016849189 /* HerdrLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HerdrLauncher.swift; sourceTree = "<group>"; };
 		1D497400031EB69CEEDE2EA9 /* EntryListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryListView.swift; sourceTree = "<group>"; };
@@ -67,6 +71,7 @@
 		64ED67111D9EDE7B56B01424 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		6C0DF39F320042464E1A8F34 /* TerminalApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalApp.swift; sourceTree = "<group>"; };
 		6C9D9F4A7C2EC9F431B28956 /* WindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowManager.swift; sourceTree = "<group>"; };
+		6CC39631A82AA4DDD4175298 /* ScanRepositoriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanRepositoriesView.swift; sourceTree = "<group>"; };
 		6E113FFFACC2BCE5B9193D36 /* MainWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowView.swift; sourceTree = "<group>"; };
 		87B05140AA85CB28B8A559A0 /* EntryEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryEditorView.swift; sourceTree = "<group>"; };
 		87DAA598EA3E0CBAF85EBA78 /* AppData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppData.swift; sourceTree = "<group>"; };
@@ -82,6 +87,7 @@
 		DD56D7848CBB74E4E353EA53 /* TagEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagEditorView.swift; sourceTree = "<group>"; };
 		E8FE2DCDED89B596F06DD353 /* GitManagementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitManagementView.swift; sourceTree = "<group>"; };
 		EAA55D8F425362BC17A792B8 /* SwiftVibeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftVibeApp.swift; sourceTree = "<group>"; };
+		F17DCB1361CC63CDF34E1C29 /* PushConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushConsoleView.swift; sourceTree = "<group>"; };
 		FF3BA4286FC249B7AA9B1A63 /* ToastView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToastView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -141,6 +147,7 @@
 			isa = PBXGroup;
 			children = (
 				E8FE2DCDED89B596F06DD353 /* GitManagementView.swift */,
+				F17DCB1361CC63CDF34E1C29 /* PushConsoleView.swift */,
 			);
 			path = Git;
 			sourceTree = "<group>";
@@ -160,6 +167,7 @@
 				AD3262F5150D784645FFF61F /* EntryDetailView.swift */,
 				87B05140AA85CB28B8A559A0 /* EntryEditorView.swift */,
 				1D497400031EB69CEEDE2EA9 /* EntryListView.swift */,
+				6CC39631A82AA4DDD4175298 /* ScanRepositoriesView.swift */,
 				003E5DCE4638ACE443CC0ED9 /* WorkspaceBrowserView.swift */,
 			);
 			path = Entry;
@@ -230,6 +238,7 @@
 				4229B0A9DD30EA69A1CF0D79 /* EditorLauncher.swift */,
 				8DC1562F82AE25346CBFE48C /* EditorScanner.swift */,
 				99CE05F8A9B2BB3A6B059812 /* GiteaClient.swift */,
+				15C0F278432ED8C505D9744F /* GitRepoScanner.swift */,
 				ACBB33268E74B05CFBB7C96D /* GitService.swift */,
 				1B95B1723C933D4016849189 /* HerdrLauncher.swift */,
 				54126BCCC4EDCF4C49D132C7 /* KeychainStore.swift */,
@@ -268,7 +277,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					179BCF821E0F61FF609EE310 = {
 						ProvisioningStyle = Automatic;
@@ -315,6 +324,7 @@
 				127705149F576ACAA6B28D42 /* FileSystemNode.swift in Sources */,
 				2909B1C5536525321D6CC7AC /* GitHost.swift in Sources */,
 				53755351363FCB5D899A474E /* GitManagementView.swift in Sources */,
+				7106073E5676390D655071BF /* GitRepoScanner.swift in Sources */,
 				97F0A7AC1B8A0C5894E2F576 /* GitService.swift in Sources */,
 				5BA83CDE60882F78C55CD75D /* GiteaClient.swift in Sources */,
 				FAB5C3F295E74FE5D1F85C15 /* HerdrLauncher.swift in Sources */,
@@ -324,6 +334,8 @@
 				B551BD3723FADAE8B2152CA4 /* MenuBarView.swift in Sources */,
 				F44466C90604D4378894C16D /* PathEntry.swift in Sources */,
 				EF0BB4A82FED0067C698D4EA /* PersistenceService.swift in Sources */,
+				E0DF424A3D5B150DB115381F /* PushConsoleView.swift in Sources */,
+				2033796B3FB948680C4505D2 /* ScanRepositoriesView.swift in Sources */,
 				1E8C29C431865725A4B7FF21 /* SettingsView.swift in Sources */,
 				B0EB6D2A0E72EC0727D59BF7 /* StatusItemController.swift in Sources */,
 				3E9DBD5AEE46AEA9137D8945 /* SwiftVibeApp.swift in Sources */,

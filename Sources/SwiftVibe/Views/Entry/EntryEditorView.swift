@@ -83,9 +83,18 @@ struct EntryEditorView: View {
                 }
                 if !path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                    !PathEntry.isGitRepository(at: path) {
-                    Text(store.localization.text("drop.not.git"))
+                    HStack(spacing: 8) {
+                        Text(store.localization.text("drop.not.git"))
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                        Spacer(minLength: 0)
+                        Button(store.localization.text("scan.switch")) {
+                            store.queueScan(path: path)
+                            dismiss()
+                        }
+                        .buttonStyle(.link)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                    }
                 }
             }
 
@@ -155,6 +164,12 @@ struct EntryEditorView: View {
             path = url.path
             if name.isEmpty {
                 name = url.lastPathComponent
+            }
+            // A parent folder is not a repo itself: scan inside it instead of
+            // forcing the user to add each child manually.
+            if !PathEntry.isGitRepository(at: url.path) {
+                store.queueScan(path: url.path)
+                dismiss()
             }
         }
     }

@@ -47,6 +47,8 @@ struct AppData: Codable, Equatable {
     var selectedTag: String?
     /// Logical workspaces (explicit collections of entries).
     var groups: [PathGroup]
+    /// Long-lived scan roots. Rescanning adds newly discovered repositories.
+    var scanFolders: [ScanFolder]
 
     static let empty = AppData(
         dataVersion: currentVersion,
@@ -54,11 +56,12 @@ struct AppData: Codable, Equatable {
         settings: .default,
         selectedEntryID: nil,
         selectedTag: nil,
-        groups: []
+        groups: [],
+        scanFolders: []
     )
 
     enum CodingKeys: String, CodingKey {
-        case dataVersion, entries, settings, selectedEntryID, selectedTag, groups
+        case dataVersion, entries, settings, selectedEntryID, selectedTag, groups, scanFolders
     }
 
     init(
@@ -67,7 +70,8 @@ struct AppData: Codable, Equatable {
         settings: AppSettings,
         selectedEntryID: UUID?,
         selectedTag: String?,
-        groups: [PathGroup] = []
+        groups: [PathGroup] = [],
+        scanFolders: [ScanFolder] = []
     ) {
         self.dataVersion = dataVersion
         self.entries = entries
@@ -75,6 +79,7 @@ struct AppData: Codable, Equatable {
         self.selectedEntryID = selectedEntryID
         self.selectedTag = selectedTag
         self.groups = groups
+        self.scanFolders = scanFolders
     }
 
     init(from decoder: Decoder) throws {
@@ -85,5 +90,51 @@ struct AppData: Codable, Equatable {
         selectedEntryID = try c.decodeIfPresent(UUID.self, forKey: .selectedEntryID)
         selectedTag = try c.decodeIfPresent(String.self, forKey: .selectedTag)
         groups = try c.decodeIfPresent([PathGroup].self, forKey: .groups) ?? []
+        scanFolders = try c.decodeIfPresent([ScanFolder].self, forKey: .scanFolders) ?? []
+    }
+}
+
+/// A directory kept around for repeated repository scanning.
+struct ScanFolder: Identifiable, Codable, Hashable {
+    var id: UUID
+    var name: String
+    var path: String
+    var depth: Int
+    var excludeNames: [String]
+    var createdAt: Date
+    var lastScannedAt: Date?
+
+    init(
+        id: UUID = UUID(),
+        name: String,
+        path: String,
+        depth: Int = 1,
+        excludeNames: [String] = AppSettings.defaultScanExcludes,
+        createdAt: Date = Date(),
+        lastScannedAt: Date? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.path = path
+        self.depth = AppSettings.clampScanDepth(depth)
+        self.excludeNames = excludeNames
+        self.createdAt = createdAt
+        self.lastScannedAt = lastScannedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, path, depth, excludeNames, createdAt, lastScannedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        path = try c.decode(String.self, forKey: .path)
+        depth = AppSettings.clampScanDepth(try c.decodeIfPresent(Int.self, forKey: .depth) ?? 1)
+        excludeNames = try c.decodeIfPresent([String].self, forKey: .excludeNames)
+            ?? AppSettings.defaultScanExcludes
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        lastScannedAt = try c.decodeIfPresent(Date.self, forKey: .lastScannedAt)
     }
 }

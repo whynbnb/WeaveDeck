@@ -17,6 +17,7 @@ final class LocalizationStore: ObservableObject {
             "nav.git": ["en": "Git", "zh-Hans": "Git"],
             "nav.views": ["en": "Views", "zh-Hans": "视图"],
             "nav.workspaces": ["en": "Workspaces", "zh-Hans": "工作区"],
+            "nav.directories": ["en": "Directories", "zh-Hans": "目录"],
             "search.placeholder": ["en": "Search", "zh-Hans": "搜索"],
             "nav.settings": ["en": "Settings", "zh-Hans": "设置"],
             "git.page.title": ["en": "Git", "zh-Hans": "Git 管理"],
@@ -100,6 +101,8 @@ final class LocalizationStore: ObservableObject {
             "tags.placeholder": ["en": "New tag", "zh-Hans": "新标签"],
             "tags.add": ["en": "Add Tag", "zh-Hans": "添加标签"],
             "action.add": ["en": "Add", "zh-Hans": "添加"],
+            "action.add.project": ["en": "Add Project", "zh-Hans": "添加项目"],
+            "action.add.directory": ["en": "Add Directory…", "zh-Hans": "添加目录…"],
             "action.edit": ["en": "Edit", "zh-Hans": "编辑"],
             "action.delete": ["en": "Delete", "zh-Hans": "删除"],
             "action.open": ["en": "Open", "zh-Hans": "打开"],
@@ -189,16 +192,64 @@ final class LocalizationStore: ObservableObject {
             "group.rename.title": ["en": "Rename Workspace", "zh-Hans": "重命名工作区"],
             "group.delete": ["en": "Delete Workspace", "zh-Hans": "删除工作区"],
             "group.name": ["en": "Workspace name", "zh-Hans": "工作区名称"],
+            "scan.title.new": ["en": "Add Directory", "zh-Hans": "添加目录"],
+            "scan.title.existing": ["en": "Scan Directory", "zh-Hans": "扫描目录"],
+            "scan.name": ["en": "Name", "zh-Hans": "名称"],
+            "scan.name.placeholder": ["en": "Directory name", "zh-Hans": "目录名称"],
+            "scan.root": ["en": "Directory", "zh-Hans": "扫描目录"],
+            "scan.root.placeholder": ["en": "Choose or type a directory", "zh-Hans": "选择或输入目录"],
+            "scan.choose": ["en": "Choose…", "zh-Hans": "选择…"],
+            "scan.depth": ["en": "Depth", "zh-Hans": "递归深度"],
+            "scan.depth.hint": ["en": "1 = direct subfolders only", "zh-Hans": "1 = 仅直接子目录"],
+            "scan.exclude": ["en": "Excluded folders", "zh-Hans": "排除目录"],
+            "scan.exclude.hint": [
+                "en": "Comma-separated folder names, e.g. node_modules, build, vendor",
+                "zh-Hans": "用逗号分隔目录名，例如 node_modules、build、vendor"
+            ],
+            "scan.run": ["en": "Scan", "zh-Hans": "扫描"],
+            "scan.scanning": ["en": "Scanning…", "zh-Hans": "正在扫描…"],
+            "scan.found": ["en": "{n} repositories found", "zh-Hans": "发现 {n} 个 Git 仓库"],
+            "scan.selected": ["en": "{n} selected", "zh-Hans": "已选 {n} 个"],
+            "scan.select.all": ["en": "Select All", "zh-Hans": "全选"],
+            "scan.select.none": ["en": "Clear", "zh-Hans": "全不选"],
+            "scan.empty": [
+                "en": "No git repositories found. Try increasing the depth or check the excluded folders.",
+                "zh-Hans": "未发现 Git 仓库。试试增加递归深度或检查排除目录。"
+            ],
+            "scan.needs.path": [
+                "en": "Choose a directory to scan.",
+                "zh-Hans": "请选择要扫描的目录。"
+            ],
+            "scan.save": ["en": "Save", "zh-Hans": "保存"],
+            "scan.already": ["en": "Added", "zh-Hans": "已添加"],
+            "scan.save.and.add": [
+                "en": "Save & Add {n}",
+                "zh-Hans": "保存并添加 {n} 个"
+            ],
+            "scan.folder.saved": [
+                "en": "Directory saved for later scanning",
+                "zh-Hans": "目录已保存，之后可继续扫描"
+            ],
+            "scan.invalid.folder": [
+                "en": "Choose an existing directory",
+                "zh-Hans": "请选择已存在的目录"
+            ],
+            "scan.rescan": ["en": "Rescan…", "zh-Hans": "重新扫描…"],
+            "scan.remove": ["en": "Remove Directory", "zh-Hans": "移除目录"],
+            "scan.switch": [
+                "en": "Add as directory…",
+                "zh-Hans": "改用「添加目录」…"
+            ],
             "action.choose.folder": ["en": "Choose Folder", "zh-Hans": "选择文件夹"],
             "action.show.window": ["en": "Show Main Window", "zh-Hans": "显示主窗口"],
             "action.quit": ["en": "Quit", "zh-Hans": "退出"],
             "empty.entries": [
-                "en": "No git repositories yet. Add or drop one to get started.",
-                "zh-Hans": "还没有 Git 仓库。添加或拖入一个开始使用。"
+                "en": "No projects yet. Add a project or a directory to get started.",
+                "zh-Hans": "还没有项目。添加项目或目录开始使用。"
             ],
             "drop.hint": [
-                "en": "Drop a git repository to add",
-                "zh-Hans": "拖入 Git 仓库以添加"
+                "en": "Drop a git repository or a folder containing them",
+                "zh-Hans": "拖入 Git 仓库或包含仓库的目录"
             ],
             "drop.invalid": [
                 "en": "Please drop a folder",
@@ -223,6 +274,10 @@ final class LocalizationStore: ObservableObject {
             "empty.group": [
                 "en": "This workspace has no paths yet. Drag entries here from the list, or add new ones while it is selected.",
                 "zh-Hans": "这个工作区还没有路径。把列表里的条目拖到侧栏工作区，或在选中它时添加新路径。"
+            ],
+            "empty.folder": [
+                "en": "No projects from this directory yet. Click the rescan button to add newly found repositories.",
+                "zh-Hans": "这个目录还没有已添加的项目。点顶部的重新扫描按钮添加新发现的仓库。"
             ],
             "action.favorite": ["en": "Favorite", "zh-Hans": "收藏"],
             "action.unfavorite": ["en": "Unfavorite", "zh-Hans": "取消收藏"],
@@ -380,8 +435,8 @@ final class LocalizationStore: ObservableObject {
             "status.not.git": ["en": "Not a Git repo", "zh-Hans": "非 Git 仓库"],
             "status.missing": ["en": "Path missing", "zh-Hans": "路径不存在"],
             "status.branch": ["en": "Branch", "zh-Hans": "分支"],
-            "dialog.add.entry": ["en": "Add Path", "zh-Hans": "添加路径"],
-            "dialog.edit.entry": ["en": "Edit Path", "zh-Hans": "编辑路径"],
+            "dialog.add.entry": ["en": "Add Project", "zh-Hans": "添加项目"],
+            "dialog.edit.entry": ["en": "Edit Project", "zh-Hans": "编辑项目"],
             "dialog.add.terminal": ["en": "Add Terminal", "zh-Hans": "添加终端"],
             "menu.recent": ["en": "Recent", "zh-Hans": "最近"],
             "menu.recent.added": ["en": "Recently Added", "zh-Hans": "最近添加"],

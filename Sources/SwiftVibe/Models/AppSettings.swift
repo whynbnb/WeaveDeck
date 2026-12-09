@@ -85,9 +85,21 @@ struct AppSettings: Codable, Equatable {
     /// Gitea / Forgejo hosts (token in Keychain by host id).
     var gitHosts: [GitHost]
     var defaultGitHostID: UUID?
+    /// Directory levels a repository scan descends (1 = direct children only).
+    var scanDepth: Int
+    /// Folder names skipped while scanning for git repositories.
+    var scanExcludeNames: [String]
 
     static let menuListMin = 1
     static let menuListMax = 20
+    static let scanDepthMin = 1
+    static let scanDepthMax = 6
+
+    /// Sensible defaults for repository scanning.
+    static let defaultScanExcludes = [
+        "node_modules", "Pods", "DerivedData", "vendor", "dist", "build",
+        ".build", ".venv", "venv", "target", ".cache"
+    ]
 
     static let `default` = AppSettings(
         theme: .system,
@@ -105,7 +117,9 @@ struct AppSettings: Codable, Equatable {
         herdrPath: "",
         herdrUseNamedSession: true,
         gitHosts: [],
-        defaultGitHostID: nil
+        defaultGitHostID: nil,
+        scanDepth: 1,
+        scanExcludeNames: defaultScanExcludes
     )
 
     enum CodingKeys: String, CodingKey {
@@ -113,6 +127,7 @@ struct AppSettings: Codable, Equatable {
         case showMenuBarIcon, menuBarClickAction, launchAtLogin, recentLimit, frequentLimit
         case herdrEnabled, herdrPath, herdrUseNamedSession
         case gitHosts, defaultGitHostID
+        case scanDepth, scanExcludeNames
     }
 
     init(
@@ -131,7 +146,9 @@ struct AppSettings: Codable, Equatable {
         herdrPath: String,
         herdrUseNamedSession: Bool,
         gitHosts: [GitHost],
-        defaultGitHostID: UUID?
+        defaultGitHostID: UUID?,
+        scanDepth: Int = 1,
+        scanExcludeNames: [String] = AppSettings.defaultScanExcludes
     ) {
         self.theme = theme
         self.language = language
@@ -149,6 +166,8 @@ struct AppSettings: Codable, Equatable {
         self.herdrUseNamedSession = herdrUseNamedSession
         self.gitHosts = gitHosts
         self.defaultGitHostID = defaultGitHostID
+        self.scanDepth = Self.clampScanDepth(scanDepth)
+        self.scanExcludeNames = scanExcludeNames
     }
 
     init(from decoder: Decoder) throws {
@@ -170,9 +189,16 @@ struct AppSettings: Codable, Equatable {
         herdrUseNamedSession = try c.decodeIfPresent(Bool.self, forKey: .herdrUseNamedSession) ?? true
         gitHosts = try c.decodeIfPresent([GitHost].self, forKey: .gitHosts) ?? []
         defaultGitHostID = try c.decodeIfPresent(UUID.self, forKey: .defaultGitHostID)
+        scanDepth = Self.clampScanDepth(try c.decodeIfPresent(Int.self, forKey: .scanDepth) ?? 1)
+        scanExcludeNames = try c.decodeIfPresent([String].self, forKey: .scanExcludeNames)
+            ?? Self.defaultScanExcludes
     }
 
     static func clampMenuLimit(_ value: Int) -> Int {
         min(max(value, menuListMin), menuListMax)
+    }
+
+    static func clampScanDepth(_ value: Int) -> Int {
+        min(max(value, scanDepthMin), scanDepthMax)
     }
 }
