@@ -72,13 +72,14 @@ fi
   "CFBundleInfoDictionaryVersion": "6.0",
   "CFBundleName": "WeaveDeck",
   "CFBundlePackageType": "APPL",
-  "CFBundleShortVersionString": "1.0.0",
+  "CFBundleShortVersionString": "1.0",
   "CFBundleVersion": "1",
   "LSApplicationCategoryType": "public.app-category.developer-tools",
   "LSMinimumSystemVersion": "15.0",
   "LSUIElement": false,
   "NSAppleEventsUsageDescription": "WeaveDeck needs Apple Events to open projects in Terminal and iTerm.",
   "NSHighResolutionCapable": true,
+  "NSHumanReadableCopyright": "Copyright © 2026 0x574859. MIT License.",
   "NSPrincipalClass": "NSApplication"
 }
 EOF

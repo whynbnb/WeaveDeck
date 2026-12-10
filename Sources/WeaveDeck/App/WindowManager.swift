@@ -8,6 +8,7 @@ extension Notification.Name {
 @MainActor
 enum WindowManager {
     static let mainWindowID = "main"
+    static let aboutWindowID = "about"
 
     private static var isOpening = false
 

@@ -56,6 +56,10 @@ xcodebuild -scheme WeaveDeck -configuration Debug build
 ~/Library/Application Support/WeaveDeck/
 ```
 
+## 开源许可
+
+MIT © 2026 0x574859，详见 [LICENSE](LICENSE)。
+
 ## 结构
 
 ```

@@ -56,6 +56,10 @@ It builds with SwiftPM, wraps the binary in `WeaveDeck.app`, and launches it.
 ~/Library/Application Support/WeaveDeck/
 ```
 
+## License
+
+MIT © 2026 0x574859 — see [LICENSE](LICENSE).
+
 ## Structure
 
 ```

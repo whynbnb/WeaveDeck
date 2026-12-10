@@ -20,8 +20,17 @@ struct WeaveDeckApp: App {
         }
         .defaultSize(width: 1100, height: 720)
         .commands {
-            CommandGroup(replacing: .newItem) {}
+            WeaveDeckCommands(store: store)
         }
+
+        Window("About WeaveDeck", id: WindowManager.aboutWindowID) {
+            AboutView()
+                .environmentObject(store)
+                .environmentObject(store.localization)
+                .preferredColorScheme(store.data.settings.theme.colorScheme)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
 
         Settings {
             SettingsView()
@@ -45,5 +54,20 @@ private struct OpenWindowRegistrar: View {
                     openWindow(id: WindowManager.mainWindowID)
                 }
             }
+    }
+}
+
+@MainActor
+private struct WeaveDeckCommands: Commands {
+    let store: AppStore
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {}
+        CommandGroup(replacing: .appInfo) {
+            Button(store.localization.text("about.menu")) {
+                openWindow(id: WindowManager.aboutWindowID)
+            }
+        }
     }
 }

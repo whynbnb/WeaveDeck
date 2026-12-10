@@ -12,6 +12,21 @@ final class LocalizationStore: ObservableObject {
                 "en": "Path Manager",
                 "zh-Hans": "路径管理"
             ],
+            "about.menu": ["en": "About WeaveDeck", "zh-Hans": "关于 WeaveDeck"],
+            "about.version": ["en": "Version {v}", "zh-Hans": "版本 {v}"],
+            "about.tagline": [
+                "en": "Path manager for local Git projects, made with SwiftUI.",
+                "zh-Hans": "用 SwiftUI 构建的本地 Git 项目管理器。"
+            ],
+            "about.license": ["en": "MIT License", "zh-Hans": "MIT 开源许可"],
+            "about.credit": [
+                "en": "Vibe Coding而成（DeepSeek V4.1 Flash 1017 / OpenCode）",
+                "zh-Hans": "Vibe Coding而成（DeepSeek V4.1 Flash 1017 / OpenCode）"
+            ],
+            "about.copyright": [
+                "en": "Copyright © 2026 0x574859",
+                "zh-Hans": "版权所有 © 2026 0x574859"
+            ],
             "nav.library": ["en": "Library", "zh-Hans": "库"],
             "nav.favorites": ["en": "Favorites", "zh-Hans": "收藏"],
             "nav.git": ["en": "Git", "zh-Hans": "Git"],

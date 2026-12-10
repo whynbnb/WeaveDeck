@@ -17,6 +17,7 @@
 		259311C7F1A9671C58E937D0 /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230FC03B99EA11F189BD0254 /* AppStore.swift */; };
 		28B128110A1B56A4ACBD4299 /* GitInfoCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F08A81C7ABFCFA89ECE5976C /* GitInfoCacheStore.swift */; };
 		2DEB4DF8EF7C750B718FE130 /* EntryListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB7DC422DB06A5AC963DABC3 /* EntryListView.swift */; };
+		35E18C5C14F7130926741B60 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B042978942DE46178A11F8C /* AboutView.swift */; };
 		37F9793B68DFDDB36BE37E2B /* GitHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74B2EC243329819A72A7183A /* GitHost.swift */; };
 		3B00FE2311565460BFBA0420 /* PushConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE489A25C582442DC2CDA851 /* PushConsoleView.swift */; };
 		3E8AF840EB47ED9A322D80A5 /* CreateRemoteRepoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44B6AC533D17701A8D185EBE /* CreateRemoteRepoView.swift */; };
@@ -77,6 +78,7 @@
 		83D6BE741E536F02B8B2FC8B /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		8991B052C5261D123D4838B4 /* LocalizationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationStore.swift; sourceTree = "<group>"; };
 		920B33199F6AAB9C8F57BDF3 /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
+		9B042978942DE46178A11F8C /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		9DD9AD859342B5D7217C0D7F /* ScanRepositoriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanRepositoriesView.swift; sourceTree = "<group>"; };
 		A5E5D604DEFAD27DED2D85D9 /* AppData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppData.swift; sourceTree = "<group>"; };
 		A6563D56B0351EA9802A4A62 /* GitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitService.swift; sourceTree = "<group>"; };
@@ -148,6 +150,7 @@
 		467BEB6467D5970E34722A41 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				5778728EB531416DCE9C9DBC /* About */,
 				E8F288A3C0E0CAD220C77F81 /* Components */,
 				9F1E62AFBAEB2E057945D33B /* Entry */,
 				5B07BB324F400526EC167F63 /* Git */,
@@ -156,6 +159,14 @@
 				7D26D63C9F6353C92AC2CF5C /* Settings */,
 			);
 			path = Views;
+			sourceTree = "<group>";
+		};
+		5778728EB531416DCE9C9DBC /* About */ = {
+			isa = PBXGroup;
+			children = (
+				9B042978942DE46178A11F8C /* AboutView.swift */,
+			);
+			path = About;
 			sourceTree = "<group>";
 		};
 		59FD315DE64A8C7E60A2D530 /* Products */ = {
@@ -340,6 +351,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				35E18C5C14F7130926741B60 /* AboutView.swift in Sources */,
 				BD560C050E760B671AEE9373 /* AdvancedFilterView.swift in Sources */,
 				178A8012DC83F8186684A229 /* AppData.swift in Sources */,
 				C12B99BEDEF69735D375860C /* AppDelegate.swift in Sources */,
@@ -468,7 +480,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -554,7 +566,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = WeaveDeck;
