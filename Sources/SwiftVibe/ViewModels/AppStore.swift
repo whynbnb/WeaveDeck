@@ -2,9 +2,9 @@ import AppKit
 import Foundation
 import SwiftUI
 
-/// Multi-criteria library filter (session state).
-struct EntryFilter: Equatable {
-    enum Remote: String, CaseIterable, Identifiable {
+/// Multi-criteria library filter (persisted in app settings).
+struct EntryFilter: Equatable, Codable {
+    enum Remote: String, CaseIterable, Identifiable, Codable {
         case any
         case has
         case none
@@ -20,7 +20,7 @@ struct EntryFilter: Equatable {
         }
     }
 
-    enum WorkTree: String, CaseIterable, Identifiable {
+    enum WorkTree: String, CaseIterable, Identifiable, Codable {
         case any
         case dirty
         case clean
@@ -36,7 +36,7 @@ struct EntryFilter: Equatable {
         }
     }
 
-    enum PathState: String, CaseIterable, Identifiable {
+    enum PathState: String, CaseIterable, Identifiable, Codable {
         case any
         case exists
         case missing
@@ -52,7 +52,7 @@ struct EntryFilter: Equatable {
         }
     }
 
-    enum Sort: String, CaseIterable, Identifiable {
+    enum Sort: String, CaseIterable, Identifiable, Codable {
         case name
         case tagDate
         case repoCreated
@@ -78,7 +78,7 @@ struct EntryFilter: Equatable {
         }
     }
 
-    enum GitTagState: String, CaseIterable, Identifiable {
+    enum GitTagState: String, CaseIterable, Identifiable, Codable {
         case any
         case has
         case none
@@ -94,7 +94,7 @@ struct EntryFilter: Equatable {
         }
     }
 
-    enum Provider: String, CaseIterable, Identifiable {
+    enum Provider: String, CaseIterable, Identifiable, Codable {
         case any
         case github
         case gitea
@@ -114,7 +114,7 @@ struct EntryFilter: Equatable {
         }
     }
 
-    enum Recent: String, CaseIterable, Identifiable {
+    enum Recent: String, CaseIterable, Identifiable, Codable {
         case any
         case week
         case month
@@ -188,7 +188,14 @@ struct EntryFilter: Equatable {
 final class AppStore: ObservableObject {
     @Published private(set) var data: AppData
     @Published var searchText: String = ""
-    @Published var entryFilter = EntryFilter()
+    /// Filtering + sorting; changes are written back to settings so they
+    /// survive relaunches.
+    @Published var entryFilter = EntryFilter() {
+        didSet {
+            guard entryFilter != data.settings.entryFilter else { return }
+            mutate { $0.settings.entryFilter = entryFilter }
+        }
+    }
     @Published var toastMessage: String?
     @Published var gitInfoCache: [UUID: GitInfo] = [:]
     @Published var isScanningTerminals: Bool = false
@@ -313,6 +320,7 @@ final class AppStore: ObservableObject {
     init() {
         let loaded = PersistenceService.load()
         self.data = loaded
+        self.entryFilter = loaded.settings.entryFilter
         localization.language = loaded.settings.language
         if loaded.settings.herdrEnabled {
             startHerdrPolling()

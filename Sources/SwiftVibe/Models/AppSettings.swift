@@ -89,6 +89,8 @@ struct AppSettings: Codable, Equatable {
     var scanDepth: Int
     /// Folder names skipped while scanning for git repositories.
     var scanExcludeNames: [String]
+    /// Persisted library filter + sort, restored on launch.
+    var entryFilter: EntryFilter
 
     static let menuListMin = 1
     static let menuListMax = 20
@@ -128,6 +130,7 @@ struct AppSettings: Codable, Equatable {
         case herdrEnabled, herdrPath, herdrUseNamedSession
         case gitHosts, defaultGitHostID
         case scanDepth, scanExcludeNames
+        case entryFilter
     }
 
     init(
@@ -148,7 +151,8 @@ struct AppSettings: Codable, Equatable {
         gitHosts: [GitHost],
         defaultGitHostID: UUID?,
         scanDepth: Int = 1,
-        scanExcludeNames: [String] = AppSettings.defaultScanExcludes
+        scanExcludeNames: [String] = AppSettings.defaultScanExcludes,
+        entryFilter: EntryFilter = EntryFilter()
     ) {
         self.theme = theme
         self.language = language
@@ -168,6 +172,7 @@ struct AppSettings: Codable, Equatable {
         self.defaultGitHostID = defaultGitHostID
         self.scanDepth = Self.clampScanDepth(scanDepth)
         self.scanExcludeNames = scanExcludeNames
+        self.entryFilter = entryFilter
     }
 
     init(from decoder: Decoder) throws {
@@ -192,6 +197,8 @@ struct AppSettings: Codable, Equatable {
         scanDepth = Self.clampScanDepth(try c.decodeIfPresent(Int.self, forKey: .scanDepth) ?? 1)
         scanExcludeNames = try c.decodeIfPresent([String].self, forKey: .scanExcludeNames)
             ?? Self.defaultScanExcludes
+        entryFilter = try c.decodeIfPresent(EntryFilter.self, forKey: .entryFilter)
+            ?? EntryFilter()
     }
 
     static func clampMenuLimit(_ value: Int) -> Int {
