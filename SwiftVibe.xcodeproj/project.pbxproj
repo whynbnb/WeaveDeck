@@ -38,6 +38,7 @@
 		B551BD3723FADAE8B2152CA4 /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E8FABFF221BF7C3C2F9053E /* MenuBarView.swift */; };
 		C36CABCB3814BE6A236D13AD /* IconActionButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96505B34D869D59E6DF6DDDC /* IconActionButton.swift */; };
 		C51C1CB57BE3551BBFCE5995 /* CreateRemoteRepoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A3EDF4BE649F55B192D0226 /* CreateRemoteRepoView.swift */; };
+		C75DD98AB32347FD91486AB4 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = 388B36145E6A879DE3CEEB0D /* AppIcon.icns */; };
 		CBCA2166070240F187450831 /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3039EBB2DA95EB49C75312D6 /* AppStore.swift */; };
 		CE9F87BF5397C6F63744A4DA /* EditorLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4229B0A9DD30EA69A1CF0D79 /* EditorLauncher.swift */; };
 		DB672C1B28EF19056950FDEE /* TerminalLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54A4A8B87ABCC4EB9AFC4D73 /* TerminalLauncher.swift */; };
@@ -59,6 +60,7 @@
 		2E8FABFF221BF7C3C2F9053E /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
 		3039EBB2DA95EB49C75312D6 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
 		33FA9F9604776AB9DC8DFD0C /* WindowSizeFixer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowSizeFixer.swift; sourceTree = "<group>"; };
+		388B36145E6A879DE3CEEB0D /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
 		3EB5E8EE8D37FC51E7670F46 /* ProjectIconTile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectIconTile.swift; sourceTree = "<group>"; };
 		4229B0A9DD30EA69A1CF0D79 /* EditorLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorLauncher.swift; sourceTree = "<group>"; };
 		466F6C9E6DD60FFE108A9DC8 /* PathEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PathEntry.swift; sourceTree = "<group>"; };
@@ -156,6 +158,14 @@
 			path = Git;
 			sourceTree = "<group>";
 		};
+		4EF46EBD3E6B5EF006B8CA0A /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				388B36145E6A879DE3CEEB0D /* AppIcon.icns */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 		5662D4141B5B4040AFAAA3A2 /* Settings */ = {
 			isa = PBXGroup;
 			children = (
@@ -191,6 +201,7 @@
 			children = (
 				4B43335B309AD2DF4DBB693C /* App */,
 				EF30A05958BDACE961B6EDD9 /* Models */,
+				4EF46EBD3E6B5EF006B8CA0A /* Resources */,
 				FE69D721BFDBB33035257889 /* Services */,
 				3B60D4AD9E8959404CD78232 /* ViewModels */,
 				E14E346C075FC80F5B6907A2 /* Views */,
@@ -264,6 +275,7 @@
 			buildConfigurationList = 74CF34E6E2D4C7168FE6359A /* Build configuration list for PBXNativeTarget "SwiftVibe" */;
 			buildPhases = (
 				B300F158FB38905FBE3386A5 /* Sources */,
+				C936DA373C3E5BCE71A69BB2 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -308,6 +320,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C936DA373C3E5BCE71A69BB2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C75DD98AB32347FD91486AB4 /* AppIcon.icns in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		B300F158FB38905FBE3386A5 /* Sources */ = {

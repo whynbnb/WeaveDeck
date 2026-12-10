@@ -29,16 +29,14 @@ targets:
       - path: Sources/SwiftVibe
         excludes:
           - Resources/**
-    resources:
-      - path: Sources/SwiftVibe/Resources
-        optional: true
+      - path: Sources/SwiftVibe/Resources/AppIcon.icns
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.whynbnb.SwiftVibe
         INFOPLIST_FILE: App/Info.plist
         CODE_SIGN_ENTITLEMENTS: App/SwiftVibe.entitlements
         GENERATE_INFOPLIST_FILE: NO
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_PREVIEWS: YES
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited)"
     entitlements:
@@ -49,6 +47,7 @@ targets:
         CFBundleName: SwiftVibe
         CFBundleDisplayName: SwiftVibe
         CFBundleIdentifier: me.whynbnb.SwiftVibe
+        CFBundleIconFile: AppIcon
         CFBundleShortVersionString: "1.0.0"
         CFBundleVersion: "1"
         LSMinimumSystemVersion: "15.0"
