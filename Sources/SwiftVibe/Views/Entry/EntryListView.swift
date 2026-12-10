@@ -50,6 +50,9 @@ struct EntryListView: View {
         .onChange(of: store.entryFilter) {
             store.prepareGitInfoForFilter()
         }
+        .onAppear {
+            store.ensureLibraryGitInfoLoaded()
+        }
         .sheet(item: $createRemoteFor) { entry in
             CreateRemoteRepoView(entry: entry)
                 .environmentObject(store)
@@ -382,6 +385,11 @@ private struct EntryRow: View {
                             .layoutPriority(1)
                     }
 
+                    if let gitTag = latestGitTag {
+                        GitTagChip(text: gitTag)
+                            .layoutPriority(0)
+                    }
+
                     if !entry.tags.isEmpty {
                         // Tags degrade gracefully when space is tight: show up
                         // to 2, then 1, then none. Full tags remain in the detail
@@ -455,6 +463,40 @@ private struct EntryRow: View {
             }
         }
         .simultaneousGesture(TapGesture(count: 2).onEnded { onOpen() })
+    }
+
+    /// Newest git tag for this repo, if it has any.
+    private var latestGitTag: String? {
+        store.gitInfoCache[entry.id]?.tags.first
+    }
+}
+
+/// Latest git tag for a repo, shown inline in the list row. Filled tinted
+/// capsule so it stands out from the plain-outlined custom tags.
+struct GitTagChip: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "tag.fill")
+                .font(.system(size: 8, weight: .bold))
+            Text(text)
+                .font(.system(size: 10, weight: .semibold))
+                .lineLimit(1)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .background(
+            Capsule().fill(
+                LinearGradient(
+                    colors: [Color.accentColor, Color.accentColor.opacity(0.82)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+        )
+        .fixedSize()
     }
 }
 

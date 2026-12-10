@@ -205,6 +205,8 @@ final class AppStore: ObservableObject {
     /// When set, UI presents the repository scanner sheet.
     @Published var scanRequest: ScanRequest?
     private var queuedScanPath: String?
+    /// Whether the one-time library git warm-up has run this session.
+    private var didKickLibraryGitRefresh = false
 
     struct ScanRequest: Identifiable, Equatable {
         let id = UUID()
@@ -626,6 +628,17 @@ final class AppStore: ObservableObject {
 
     func resetEntryFilter() {
         entryFilter = EntryFilter()
+    }
+
+    /// Load local git info once per session so list rows can show each repo's
+    /// latest tag without waiting for a git filter/sort to be selected.
+    func ensureLibraryGitInfoLoaded() {
+        guard !didKickLibraryGitRefresh else { return }
+        didKickLibraryGitRefresh = true
+        guard !isRefreshingAllGit else { return }
+        let missing = data.entries.contains { gitInfoCache[$0.id] == nil }
+        guard missing else { return }
+        refreshAllGitInfo(includeAPI: false)
     }
 
     /// Most recently added entries (by createdAt); count from settings.recentLimit.
