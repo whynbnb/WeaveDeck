@@ -498,11 +498,17 @@ private struct EntryRow: View {
                     }
                 }
 
-                Text(entry.path.isEmpty ? " " : entry.displayPath)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                HStack(spacing: 8) {
+                    Text(entry.path.isEmpty ? " " : entry.displayPath)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+
+                    Spacer(minLength: 6)
+
+                    rowGitMeta
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -553,6 +559,54 @@ private struct EntryRow: View {
     /// Newest git tag for this repo, if it has any.
     private var latestGitTag: String? {
         store.gitInfoCache[entry.id]?.tags.first
+    }
+
+    private var gitInfo: AppStore.GitInfo? {
+        store.gitInfoCache[entry.id]
+    }
+
+    /// Compact "commits ahead of last tag" + only flags a dirty working tree
+    /// (clean rows stay quiet to avoid repeating "Clean" everywhere).
+    @ViewBuilder
+    private var rowGitMeta: some View {
+        if let info = gitInfo {
+            HStack(spacing: 8) {
+                if let ahead = info.commitsSinceTag, ahead > 0 {
+                    HStack(spacing: 2) {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 8, weight: .bold))
+                        Text("\(ahead)")
+                            .font(.system(size: 10, weight: .medium))
+                            .monospacedDigit()
+                    }
+                    .foregroundStyle(.secondary)
+                    .help(
+                        store.localization.text("row.commits.since.tag")
+                            .replacingOccurrences(of: "{n}", with: "\(ahead)")
+                            .replacingOccurrences(of: "{tag}", with: info.nearestTag ?? "")
+                    )
+                }
+
+                if let dirty = info.dirtyCount, dirty > 0 {
+                    HStack(spacing: 3) {
+                        Circle()
+                            .fill(Color.orange)
+                            .frame(width: 6, height: 6)
+                        Text(
+                            store.localization.text("row.worktree.dirty")
+                                .replacingOccurrences(of: "{n}", with: "\(dirty)")
+                        )
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.orange)
+                    }
+                    .help(
+                        store.localization.text("row.worktree.dirty")
+                            .replacingOccurrences(of: "{n}", with: "\(dirty)")
+                    )
+                }
+            }
+            .fixedSize()
+        }
     }
 }
 

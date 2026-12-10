@@ -16,6 +16,8 @@ struct CachedGitInfo: Codable, Sendable {
     var tags: [String]
     var latestTagDate: Date?
     var createdDate: Date?
+    var nearestTag: String?
+    var commitsSinceTag: Int?
     var provider: GitRemoteProvider
     var lastLocalSync: Date?
 }

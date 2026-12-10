@@ -13,6 +13,9 @@ struct GitRepoInfo: Equatable {
     /// Repository birth: root commit date, falling back to the folder's
     /// filesystem creation date when the repo has no commits.
     var createdDate: Date?
+    /// Nearest reachable tag (git describe) and commits on HEAD since it.
+    var nearestTag: String?
+    var commitsSinceTag: Int?
     var tags: [GitTagSummary] = []
 }
 
@@ -321,6 +324,8 @@ enum GitService {
             return folderCreationDate(at: path)
         }()
 
+        let ahead = commitsSinceNearestTag(at: path)
+
         return GitRepoInfo(
             isRepository: true,
             branch: branch,
@@ -332,8 +337,26 @@ enum GitService {
             lastCommitSubject: lastCommitSubject,
             lastCommitDate: lastCommitDate,
             createdDate: createdDate,
+            nearestTag: ahead.tag,
+            commitsSinceTag: ahead.count,
             tags: tags(at: path)
         )
+    }
+
+    /// `git describe` yields `<tag>-<n>-g<hash>`; return the tag and how many
+    /// commits HEAD is ahead of it. nil when the repo has no reachable tags.
+    private static func commitsSinceNearestTag(at path: String) -> (tag: String?, count: Int?) {
+        guard let output = run(
+            arguments: ["-C", path, "describe", "--tags", "--long"],
+            timeout: 3
+        ) else { return (nil, nil) }
+        let text = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let gRange = text.range(of: "-g", options: .backwards) else { return (nil, nil) }
+        let head = String(text[text.startIndex..<gRange.lowerBound])
+        guard let dash = head.range(of: "-", options: .backwards) else { return (nil, nil) }
+        let tag = String(head[head.startIndex..<dash.lowerBound])
+        let count = Int(head[dash.upperBound...])
+        return (tag.isEmpty ? nil : tag, count)
     }
 
     private static func folderCreationDate(at path: String) -> Date? {

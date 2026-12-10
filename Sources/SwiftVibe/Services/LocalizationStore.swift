@@ -154,6 +154,12 @@ final class LocalizationStore: ObservableObject {
             "group.30d": ["en": "Last 30 days", "zh-Hans": "30 天内"],
             "group.older": ["en": "Older", "zh-Hans": "更早"],
             "group.none": ["en": "No date", "zh-Hans": "无时间"],
+            "row.commits.since.tag": [
+                "en": "{n} commits since {tag}",
+                "zh-Hans": "距 {tag} 已有 {n} 个提交"
+            ],
+            "row.worktree.clean": ["en": "Clean", "zh-Hans": "干净"],
+            "row.worktree.dirty": ["en": "{n} changes", "zh-Hans": "{n} 处改动"],
             "filter.git.loading": [
                 "en": "Reading git info…",
                 "zh-Hans": "正在读取 Git 信息…"

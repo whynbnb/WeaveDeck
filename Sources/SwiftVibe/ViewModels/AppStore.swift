@@ -291,6 +291,9 @@ final class AppStore: ObservableObject {
         var latestTagDate: Date?
         /// Repository birth (root commit date, else folder creation).
         var createdDate: Date?
+        /// Nearest reachable tag and commits on HEAD since it.
+        var nearestTag: String?
+        var commitsSinceTag: Int?
         var provider: GitRemoteProvider = .none
         var hostLinks: [HostLink] = []
         var lastLocalSync: Date?
@@ -360,6 +363,8 @@ final class AppStore: ObservableObject {
             tags: cached.tags,
             latestTagDate: cached.latestTagDate,
             createdDate: cached.createdDate,
+            nearestTag: cached.nearestTag,
+            commitsSinceTag: cached.commitsSinceTag,
             provider: cached.provider,
             lastLocalSync: cached.lastLocalSync
         )
@@ -379,6 +384,8 @@ final class AppStore: ObservableObject {
             tags: info.tags,
             latestTagDate: info.latestTagDate,
             createdDate: info.createdDate,
+            nearestTag: info.nearestTag,
+            commitsSinceTag: info.commitsSinceTag,
             provider: info.provider,
             lastLocalSync: info.lastLocalSync
         )
@@ -2155,6 +2162,8 @@ final class AppStore: ObservableObject {
         info.tags = local.tags.map(\.name)
         info.latestTagDate = local.tags.first?.date
         info.createdDate = local.createdDate
+        info.nearestTag = local.nearestTag
+        info.commitsSinceTag = local.commitsSinceTag
 
         // Provider badge from origin (GitHub vs Gitea/Forgejo vs other).
         if let parsed = GitService.parseRemoteURL(local.remote) {
@@ -2244,6 +2253,8 @@ final class AppStore: ObservableObject {
             && a.tags == b.tags
             && a.latestTagDate == b.latestTagDate
             && a.createdDate == b.createdDate
+            && a.nearestTag == b.nearestTag
+            && a.commitsSinceTag == b.commitsSinceTag
             && a.provider == b.provider
     }
 
