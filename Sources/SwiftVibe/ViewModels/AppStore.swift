@@ -52,22 +52,6 @@ struct EntryFilter: Equatable {
         }
     }
 
-    enum Sort: String, CaseIterable, Identifiable {
-        case activity
-        case name
-        case created
-
-        var id: String { rawValue }
-
-        var titleKey: String {
-            switch self {
-            case .activity: return "filter.sort.activity"
-            case .name: return "filter.sort.name"
-            case .created: return "filter.sort.created"
-            }
-        }
-    }
-
     enum GitTagState: String, CaseIterable, Identifiable {
         case any
         case has
@@ -131,18 +115,8 @@ struct EntryFilter: Equatable {
     var gitTagState: GitTagState = .any
     var provider: Provider = .any
     var recent: Recent = .any
-    var sort: Sort = .activity
-    var sortAscending = false
-
-    /// Picking a sort resets its direction to the natural one (names A→Z,
-    /// dates newest first).
-    mutating func applySort(_ newSort: Sort) {
-        sort = newSort
-        switch newSort {
-        case .name: sortAscending = true
-        case .activity, .created: sortAscending = false
-        }
-    }
+    /// Only name sorting remains; this flips A→Z / Z→A.
+    var sortAscending = true
 
     var isActive: Bool {
         favoriteOnly
@@ -550,36 +524,12 @@ final class AppStore: ObservableObject {
         let ascending = entryFilter.sortAscending
         list.sort { a, b in
             if a.isFavorite != b.isFavorite { return a.isFavorite }
-            switch entryFilter.sort {
-            case .activity:
-                // "Recently used" is strictly about lastOpenedAt. Projects
-                // that were never opened go to the bottom, ordered by name,
-                // so the list doesn't masquerade as reverse-added order.
-                switch (a.lastOpenedAt, b.lastOpenedAt) {
-                case let (aDate?, bDate?):
-                    if aDate != bDate {
-                        return ascending ? aDate < bDate : aDate > bDate
-                    }
-                case (_?, nil):
-                    return true
-                case (nil, _?):
-                    return false
-                case (nil, nil):
-                    break
-                }
-                let cmp = a.name.localizedCaseInsensitiveCompare(b.name)
-                if cmp != .orderedSame { return cmp == .orderedAscending }
-                return a.path.localizedCaseInsensitiveCompare(b.path) == .orderedAscending
-            case .name:
-                let cmp = a.name.localizedCaseInsensitiveCompare(b.name)
-                if cmp != .orderedSame {
-                    return ascending ? cmp == .orderedAscending : cmp == .orderedDescending
-                }
-                let pathCompare = a.path.localizedCaseInsensitiveCompare(b.path)
-                return ascending ? pathCompare == .orderedAscending : pathCompare == .orderedDescending
-            case .created:
-                return ascending ? a.createdAt < b.createdAt : a.createdAt > b.createdAt
+            let cmp = a.name.localizedCaseInsensitiveCompare(b.name)
+            if cmp != .orderedSame {
+                return ascending ? cmp == .orderedAscending : cmp == .orderedDescending
             }
+            let pathCompare = a.path.localizedCaseInsensitiveCompare(b.path)
+            return ascending ? pathCompare == .orderedAscending : pathCompare == .orderedDescending
         }
 
         guard !searchText.isEmpty else { return list }
@@ -603,17 +553,6 @@ final class AppStore: ObservableObject {
 
     func resetEntryFilter() {
         entryFilter = EntryFilter()
-    }
-
-    /// Recently opened (legacy helper).
-    var recentEntries: [PathEntry] {
-        let limit = AppSettings.clampMenuLimit(data.settings.recentLimit)
-        return Array(
-            data.entries
-                .filter { $0.lastOpenedAt != nil }
-                .sorted { ($0.lastOpenedAt ?? .distantPast) > ($1.lastOpenedAt ?? .distantPast) }
-                .prefix(limit)
-        )
     }
 
     /// Most recently added entries (by createdAt); count from settings.recentLimit.

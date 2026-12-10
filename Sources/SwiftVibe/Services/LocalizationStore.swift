@@ -133,26 +133,15 @@ final class LocalizationStore: ObservableObject {
             "filter.recent.week": ["en": "7 days", "zh-Hans": "7 天内"],
             "filter.recent.month": ["en": "30 days", "zh-Hans": "30 天内"],
             "filter.recent.never": ["en": "Never", "zh-Hans": "从未打开"],
-            "filter.sort": ["en": "Sort", "zh-Hans": "排序"],
-            "filter.sort.title": ["en": "Sort", "zh-Hans": "排序"],
-            "filter.sort.ascending": ["en": "Ascending", "zh-Hans": "升序"],
-            "filter.sort.ascending.hint": [
-                "en": "Off: newest / Z→A first",
-                "zh-Hans": "关闭时：最新优先 / 名称倒序"
-            ],
-            "filter.sort.recent.hint": [
-                "en": "Opened projects first; unopened projects are sorted by name.",
-                "zh-Hans": "已打开的项目优先，未打开的项目按名称排列。"
-            ],
-            "filter.sort.recent.empty": [
-                "en": "No projects opened yet — showing unopened projects by name.",
-                "zh-Hans": "尚未打开任何项目，当前按名称排列。"
+            "filter.sort.name": ["en": "Name", "zh-Hans": "名称"],
+            "filter.sort.name.az": ["en": "Name A→Z", "zh-Hans": "名称 A→Z"],
+            "filter.sort.name.za": ["en": "Name Z→A", "zh-Hans": "名称 Z→A"],
+            "filter.sort.toggle.hint": [
+                "en": "Click to reverse the order",
+                "zh-Hans": "点击反转顺序"
             ],
             "filter.done": ["en": "Done", "zh-Hans": "完成"],
             "filter.results": ["en": "projects", "zh-Hans": "个项目"],
-            "filter.sort.activity": ["en": "Recent", "zh-Hans": "最近使用"],
-            "filter.sort.name": ["en": "Name", "zh-Hans": "名称"],
-            "filter.sort.created": ["en": "Added", "zh-Hans": "添加时间"],
             "filter.git.loading": [
                 "en": "Reading git info…",
                 "zh-Hans": "正在读取 Git 信息…"

@@ -5,7 +5,6 @@ struct EntryListView: View {
     @Binding var editor: EntryEditorPresentation?
     @State private var createRemoteFor: PathEntry?
     @State private var showFilter = false
-    @State private var showSort = false
 
     @ViewBuilder
     private func editorMenuButtons(for entry: PathEntry) -> some View {
@@ -156,15 +155,15 @@ struct EntryListView: View {
             }
 
             Button {
-                showSort.toggle()
+                store.entryFilter.sortAscending.toggle()
             } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: sortIcon)
+                    Image(systemName: "textformat")
                         .font(.system(size: 10, weight: .semibold))
-                    Text(store.localization.text(store.entryFilter.sort.titleKey))
+                    Text(store.localization.text("filter.sort.name"))
                         .lineLimit(1)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 7, weight: .bold))
+                    Image(systemName: store.entryFilter.sortAscending ? "arrow.up" : "arrow.down")
+                        .font(.system(size: 8, weight: .bold))
                 }
                 .font(.system(size: 11, weight: .medium))
                 .padding(.horizontal, 9)
@@ -175,10 +174,6 @@ struct EntryListView: View {
             }
             .buttonStyle(.plain)
             .help(sortHelp)
-            .popover(isPresented: $showSort, arrowEdge: .bottom) {
-                SortOptionsView()
-                    .environmentObject(store)
-            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -236,24 +231,12 @@ struct EntryListView: View {
         return count == 0 ? base : "\(base) (\(count))"
     }
 
-    /// Dimension icon keeps the sort control readable without implying a
-    /// direction (the direction lives in the sort popover).
-    private var sortIcon: String {
-        switch store.entryFilter.sort {
-        case .activity: return "clock"
-        case .name: return "textformat"
-        case .created: return "calendar"
-        }
-    }
-
+    /// Clicking the control flips the name order; the icon shows the direction.
     private var sortHelp: String {
-        let base = store.localization.text("filter.sort")
-        guard store.entryFilter.sort == .activity else { return base }
-        let hasUsage = store.data.entries.contains { $0.lastOpenedAt != nil }
-        let detail = store.localization.text(
-            hasUsage ? "filter.sort.recent.hint" : "filter.sort.recent.empty"
-        )
-        return "\(base) · \(detail)"
+        let order = store.entryFilter.sortAscending
+            ? store.localization.text("filter.sort.name.az")
+            : store.localization.text("filter.sort.name.za")
+        return "\(order) · \(store.localization.text("filter.sort.toggle.hint"))"
     }
 
     private func rowView(_ entry: PathEntry) -> some View {
