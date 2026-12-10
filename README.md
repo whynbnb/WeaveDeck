@@ -1,72 +1,66 @@
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="WeaveDeck icon">
+</p>
+
 # WeaveDeck
 
-macOS 路径管理工具（Swift / SwiftUI）
+> Vibe Coding而成（DeepSeek V4.1 Flash 1017 / OpenCode）
 
-## 功能
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-- **双界面**
-  - 主窗口：完整管理界面
-  - 菜单栏：最近添加 / 常启动、显示主窗口
-- **统一路径库**
-  - 项目 / 工作区作为类型标签
-  - 自定义标签筛选
-- **打开方式**
-  - 终端打开
-  - herdr（已运行则 focus/create workspace）
-- **设置**
-  - 外观 / 终端·herdr / 启动计数（分 Tab）
+A macOS path manager for local Git projects, built with SwiftUI.
 
-## 要求
+## Features
 
-- macOS 13+
-- Xcode 15+（发版与日常推荐）
-- 可选：Swift 5.9+（SPM 开发）
+- **Two surfaces**: a full main window plus a menu-bar menu for quick access.
+- **One flat library**: projects stay flat; logical workspaces are explicit groups.
+- **Scan directories**: discover Git repos, rescan anytime, and exclude projects you don't want.
+- **Rich filters and sorting**: tags, favorites, path/remote/work-tree state; tags, repo-created and last-commit time.
+- **Git at a glance**: latest tag, commits since that tag, and a dirty-working-tree flag inline.
+- **Fast launches**: Git info is cached and refreshed silently in the background; manual refresh is always available.
+- **Open your way**: Terminal, iTerm, herdr, or any detected editor.
 
-## 运行（推荐：Xcode）
+## Requirements
+
+- macOS 15+
+- Swift 6 (Xcode 16+ or a Swift 6 toolchain)
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) only if you build with Xcode
+
+## Run with Xcode
 
 ```bash
 xcodegen generate
 open WeaveDeck.xcodeproj
 ```
 
-命令行构建：
+Command line:
 
 ```bash
-xcodegen generate
 xcodebuild -scheme WeaveDeck -configuration Debug build
-open DerivedData/Build/Products/Debug/WeaveDeck.app
 ```
 
-## 运行（SPM 开发）
+## Run with SPM
 
-裸 `swift run` 得到的是可执行文件，不是 `.app`，在较新 macOS 上菜单栏状态项位置/行为可能异常。  
-请用打包脚本：
+A bare `swift run` binary is not a `.app` and may misplace the menu-bar item. Use the packaging script instead:
 
 ```bash
-./scripts/run-spm-app.sh
-# 或 release：
-./scripts/run-spm-app.sh release
+./scripts/run-spm-app.sh          # debug
+./scripts/run-spm-app.sh release  # release
 ```
 
-脚本会 `swift build`，把产物包成 `WeaveDeck.app` 再 `open`。
+It builds with SwiftPM, wraps the binary in `WeaveDeck.app`, and launches it.
 
-## 数据存储
-
-```
-~/Library/Application Support/WeaveDeck/appdata.json
-```
-
-## 结构
+## Data
 
 ```
-App/Info.plist
-project.yml                 # XcodeGen → WeaveDeck.xcodeproj
-Sources/WeaveDeck/
-├── App/
-├── Models/
-├── Services/
-├── ViewModels/
-├── Views/
-└── Resources/
-scripts/run-spm-app.sh      # SPM → .app 启动
+~/Library/Application Support/WeaveDeck/
+```
+
+## Structure
+
+```
+App/Info.plist           # bundle metadata, icon, entitlements reference
+project.yml              # XcodeGen -> WeaveDeck.xcodeproj
+Sources/WeaveDeck/       # App, Models, Services, ViewModels, Views, Resources
+scripts/run-spm-app.sh   # SPM build + .app packaging
 ```
