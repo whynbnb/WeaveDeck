@@ -681,6 +681,12 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// Date used by the currently selected sort (nil for the name sort or when
+    /// the repo has no such date). Used to bucket the list into time sections.
+    func activeSortDate(for entry: PathEntry) -> Date? {
+        sortDate(for: entry, sort: entryFilter.sort)
+    }
+
     /// Fetch local git info when a filter needs remote/working-tree state and
     /// the cache doesn't have it yet.
     func prepareGitInfoForFilter() {

@@ -149,6 +149,11 @@ final class LocalizationStore: ObservableObject {
             ],
             "filter.done": ["en": "Done", "zh-Hans": "完成"],
             "filter.results": ["en": "projects", "zh-Hans": "个项目"],
+            "group.1d": ["en": "Last 1 day", "zh-Hans": "1 天内"],
+            "group.7d": ["en": "Last 7 days", "zh-Hans": "7 天内"],
+            "group.30d": ["en": "Last 30 days", "zh-Hans": "30 天内"],
+            "group.older": ["en": "Older", "zh-Hans": "更早"],
+            "group.none": ["en": "No date", "zh-Hans": "无时间"],
             "filter.git.loading": [
                 "en": "Reading git info…",
                 "zh-Hans": "正在读取 Git 信息…"

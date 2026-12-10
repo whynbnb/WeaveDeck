@@ -89,8 +89,21 @@ struct EntryListView: View {
             get: { store.data.selectedEntryID },
             set: { store.selectEntry($0) }
         )) {
-            ForEach(entries) { entry in
-                rowView(entry)
+            if store.entryFilter.sort.isGitBased {
+                // Time sorts get grouped into "1d / 7d / 30d / older" buckets.
+                ForEach(timeSections(entries)) { section in
+                    Section {
+                        ForEach(section.entries) { entry in
+                            rowView(entry)
+                        }
+                    } header: {
+                        sectionHeader(section.title)
+                    }
+                }
+            } else {
+                ForEach(entries) { entry in
+                    rowView(entry)
+                }
             }
         }
         .listStyle(.inset)
@@ -98,6 +111,53 @@ struct EntryListView: View {
         // appear immediately at full height (avoids transient insert-time
         // clipping).
         .animation(nil, value: store.data.entries.count)
+    }
+
+    private struct TimeSection: Identifiable {
+        let id: String
+        let title: String
+        let entries: [PathEntry]
+    }
+
+    /// Bucket already-sorted entries into 1-day / 7-day / 30-day / older groups
+    /// using the active time sort's date.
+    private func timeSections(_ entries: [PathEntry]) -> [TimeSection] {
+        let now = Date()
+        let day: TimeInterval = 86_400
+        func bucketIndex(_ date: Date?) -> Int {
+            guard let date else { return 4 }
+            let age = now.timeIntervalSince(date)
+            if age < day { return 0 }
+            if age < 7 * day { return 1 }
+            if age < 30 * day { return 2 }
+            return 3
+        }
+
+        let keys = ["group.1d", "group.7d", "group.30d", "group.older", "group.none"]
+        var buckets = Array(repeating: [PathEntry](), count: keys.count)
+        for entry in entries {
+            buckets[bucketIndex(store.activeSortDate(for: entry))].append(entry)
+        }
+
+        // Newest-first reads top-down by recency; oldest-first flips the
+        // buckets, with undated entries always trailing.
+        let order = store.entryFilter.sortAscending ? [3, 2, 1, 0, 4] : [0, 1, 2, 3, 4]
+        return order.compactMap { index in
+            guard !buckets[index].isEmpty else { return nil }
+            return TimeSection(
+                id: keys[index],
+                title: store.localization.text(keys[index]),
+                entries: buckets[index]
+            )
+        }
+    }
+
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .textCase(nil)
+            .padding(.vertical, 2)
     }
 
     /// Compact filter bar above the list: active scope + advanced filters/sort.
