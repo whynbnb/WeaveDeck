@@ -133,12 +133,19 @@ final class LocalizationStore: ObservableObject {
             "filter.recent.week": ["en": "7 days", "zh-Hans": "7 天内"],
             "filter.recent.month": ["en": "30 days", "zh-Hans": "30 天内"],
             "filter.recent.never": ["en": "Never", "zh-Hans": "从未打开"],
+            "filter.sort.title": ["en": "Sort", "zh-Hans": "排序"],
+            "filter.sort.ascending": ["en": "Ascending", "zh-Hans": "升序"],
+            "filter.sort.ascending.hint": [
+                "en": "Off: newest first / Z→A",
+                "zh-Hans": "关闭时：最新优先 / 名称倒序"
+            ],
             "filter.sort.name": ["en": "Name", "zh-Hans": "名称"],
-            "filter.sort.name.az": ["en": "Name A→Z", "zh-Hans": "名称 A→Z"],
-            "filter.sort.name.za": ["en": "Name Z→A", "zh-Hans": "名称 Z→A"],
-            "filter.sort.toggle.hint": [
-                "en": "Click to reverse the order",
-                "zh-Hans": "点击反转顺序"
+            "filter.sort.tagdate": ["en": "Tag time", "zh-Hans": "标签时间"],
+            "filter.sort.repocreated": ["en": "Repo created", "zh-Hans": "仓库创建时间"],
+            "filter.sort.lastcommit": ["en": "Last commit", "zh-Hans": "最后提交时间"],
+            "filter.sort.git.loading.hint": [
+                "en": "Reading git dates…",
+                "zh-Hans": "正在读取 Git 时间…"
             ],
             "filter.done": ["en": "Done", "zh-Hans": "完成"],
             "filter.results": ["en": "projects", "zh-Hans": "个项目"],

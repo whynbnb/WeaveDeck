@@ -52,6 +52,32 @@ struct EntryFilter: Equatable {
         }
     }
 
+    enum Sort: String, CaseIterable, Identifiable {
+        case name
+        case tagDate
+        case repoCreated
+        case lastCommit
+
+        var id: String { rawValue }
+
+        var titleKey: String {
+            switch self {
+            case .name: return "filter.sort.name"
+            case .tagDate: return "filter.sort.tagdate"
+            case .repoCreated: return "filter.sort.repocreated"
+            case .lastCommit: return "filter.sort.lastcommit"
+            }
+        }
+
+        /// Sorts that need each repo's git metadata.
+        var isGitBased: Bool {
+            switch self {
+            case .name: return false
+            case .tagDate, .repoCreated, .lastCommit: return true
+            }
+        }
+    }
+
     enum GitTagState: String, CaseIterable, Identifiable {
         case any
         case has
@@ -115,8 +141,15 @@ struct EntryFilter: Equatable {
     var gitTagState: GitTagState = .any
     var provider: Provider = .any
     var recent: Recent = .any
-    /// Only name sorting remains; this flips A→Z / Z→A.
+    var sort: Sort = .name
+    /// Name sorts default A→Z; time sorts default newest-first.
     var sortAscending = true
+
+    /// Picking a sort resets its direction to the natural one.
+    mutating func applySort(_ newSort: Sort) {
+        sort = newSort
+        sortAscending = newSort == .name
+    }
 
     var isActive: Bool {
         favoriteOnly
@@ -147,6 +180,7 @@ struct EntryFilter: Equatable {
             || workTree != .any
             || gitTagState != .any
             || provider != .any
+            || sort.isGitBased
     }
 }
 
@@ -240,6 +274,10 @@ final class AppStore: ObservableObject {
         var lastCommitDate: Date?
         var dirtyCount: Int?
         var tags: [String] = []
+        /// Newest tag's creation date, used for the tag-time sort.
+        var latestTagDate: Date?
+        /// Repository birth (root commit date, else folder creation).
+        var createdDate: Date?
         var provider: GitRemoteProvider = .none
         var hostLinks: [HostLink] = []
         var lastLocalSync: Date?
@@ -524,12 +562,30 @@ final class AppStore: ObservableObject {
         let ascending = entryFilter.sortAscending
         list.sort { a, b in
             if a.isFavorite != b.isFavorite { return a.isFavorite }
-            let cmp = a.name.localizedCaseInsensitiveCompare(b.name)
-            if cmp != .orderedSame {
-                return ascending ? cmp == .orderedAscending : cmp == .orderedDescending
+            switch entryFilter.sort {
+            case .name:
+                let cmp = a.name.localizedCaseInsensitiveCompare(b.name)
+                if cmp != .orderedSame {
+                    return ascending ? cmp == .orderedAscending : cmp == .orderedDescending
+                }
+                let pathCompare = a.path.localizedCaseInsensitiveCompare(b.path)
+                return ascending ? pathCompare == .orderedAscending : pathCompare == .orderedDescending
+            case .tagDate, .repoCreated, .lastCommit:
+                let aDate = sortDate(for: a, sort: entryFilter.sort)
+                let bDate = sortDate(for: b, sort: entryFilter.sort)
+                switch (aDate, bDate) {
+                case let (x?, y?):
+                    if x != y { return ascending ? x < y : x > y }
+                case (_?, nil):
+                    return true   // dated entries before undated
+                case (nil, _?):
+                    return false
+                case (nil, nil):
+                    break
+                }
+                // Tie (or both missing): fall back to name for a stable order.
+                return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
             }
-            let pathCompare = a.path.localizedCaseInsensitiveCompare(b.path)
-            return ascending ? pathCompare == .orderedAscending : pathCompare == .orderedDescending
         }
 
         guard !searchText.isEmpty else { return list }
@@ -539,6 +595,23 @@ final class AppStore: ObservableObject {
             $0.path.lowercased().contains(q) ||
             $0.notes.lowercased().contains(q) ||
             $0.tags.joined(separator: " ").lowercased().contains(q)
+        }
+    }
+
+    /// Date used for a git-based sort dimension, read from the git cache.
+    /// Tag-time falls back to the repository creation date when a repo has
+    /// no tags, per the sort's definition.
+    private func sortDate(for entry: PathEntry, sort: EntryFilter.Sort) -> Date? {
+        let info = gitInfoCache[entry.id]
+        switch sort {
+        case .tagDate:
+            return info?.latestTagDate ?? info?.createdDate
+        case .repoCreated:
+            return info?.createdDate
+        case .lastCommit:
+            return info?.lastCommitDate
+        case .name:
+            return nil
         }
     }
 
@@ -1877,6 +1950,8 @@ final class AppStore: ObservableObject {
                 isSyncing: includeAPI
             )
             info.tags = local.tags.map(\.name)
+            info.latestTagDate = local.tags.first?.date
+            info.createdDate = local.createdDate
 
             // Provider badge from origin (GitHub vs Gitea/Forgejo vs other).
             if let parsed = GitService.parseRemoteURL(local.remote) {

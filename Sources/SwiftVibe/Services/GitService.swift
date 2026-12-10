@@ -10,6 +10,9 @@ struct GitRepoInfo: Equatable {
     var lastCommitHash: String?
     var lastCommitSubject: String?
     var lastCommitDate: Date?
+    /// Repository birth: root commit date, falling back to the folder's
+    /// filesystem creation date when the repo has no commits.
+    var createdDate: Date?
     var tags: [GitTagSummary] = []
 }
 
@@ -306,6 +309,18 @@ enum GitService {
             .compactMap { $0 }
             .joined(separator: " ")
 
+        let createdDate: Date? = {
+            // Repository birth = root commit date.
+            if let output = run(
+                arguments: ["-C", path, "log", "--max-parents=0", "-1", "--format=%ct"],
+                timeout: 2
+            ), let seconds = Double(output.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                return Date(timeIntervalSince1970: seconds)
+            }
+            // No commits yet: use when the folder was created on disk.
+            return folderCreationDate(at: path)
+        }()
+
         return GitRepoInfo(
             isRepository: true,
             branch: branch,
@@ -316,8 +331,13 @@ enum GitService {
             lastCommitHash: lastCommitHash,
             lastCommitSubject: lastCommitSubject,
             lastCommitDate: lastCommitDate,
+            createdDate: createdDate,
             tags: tags(at: path)
         )
+    }
+
+    private static func folderCreationDate(at path: String) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: path))?[.creationDate] as? Date
     }
 
     /// Tags ordered by creation time (newest first). Annotated tags use the

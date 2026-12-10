@@ -5,6 +5,7 @@ struct EntryListView: View {
     @Binding var editor: EntryEditorPresentation?
     @State private var createRemoteFor: PathEntry?
     @State private var showFilter = false
+    @State private var showSort = false
 
     @ViewBuilder
     private func editorMenuButtons(for entry: PathEntry) -> some View {
@@ -155,15 +156,15 @@ struct EntryListView: View {
             }
 
             Button {
-                store.entryFilter.sortAscending.toggle()
+                showSort.toggle()
             } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: "textformat")
+                    Image(systemName: sortIcon)
                         .font(.system(size: 10, weight: .semibold))
-                    Text(store.localization.text("filter.sort.name"))
+                    Text(store.localization.text(store.entryFilter.sort.titleKey))
                         .lineLimit(1)
-                    Image(systemName: store.entryFilter.sortAscending ? "arrow.up" : "arrow.down")
-                        .font(.system(size: 8, weight: .bold))
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 7, weight: .bold))
                 }
                 .font(.system(size: 11, weight: .medium))
                 .padding(.horizontal, 9)
@@ -174,6 +175,10 @@ struct EntryListView: View {
             }
             .buttonStyle(.plain)
             .help(sortHelp)
+            .popover(isPresented: $showSort, arrowEdge: .bottom) {
+                SortOptionsView()
+                    .environmentObject(store)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -231,12 +236,20 @@ struct EntryListView: View {
         return count == 0 ? base : "\(base) (\(count))"
     }
 
-    /// Clicking the control flips the name order; the icon shows the direction.
+    /// Dimension icon reflects the active sort; direction lives in the popover.
+    private var sortIcon: String {
+        switch store.entryFilter.sort {
+        case .name: return "textformat"
+        case .tagDate: return "tag"
+        case .repoCreated: return "calendar"
+        case .lastCommit: return "clock"
+        }
+    }
+
     private var sortHelp: String {
-        let order = store.entryFilter.sortAscending
-            ? store.localization.text("filter.sort.name.az")
-            : store.localization.text("filter.sort.name.za")
-        return "\(order) · \(store.localization.text("filter.sort.toggle.hint"))"
+        let base = store.localization.text("filter.sort.title")
+        guard store.entryFilter.sort.isGitBased else { return base }
+        return "\(base) · \(store.localization.text("filter.sort.git.loading.hint"))"
     }
 
     private func rowView(_ entry: PathEntry) -> some View {
