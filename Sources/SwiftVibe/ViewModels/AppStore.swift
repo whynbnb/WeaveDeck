@@ -719,8 +719,8 @@ final class AppStore: ObservableObject {
             guard let self else { return }
             for entry in entries {
                 if Task.isCancelled { break }
-                self.refreshGitInfo(for: entry, includeAPI: false, silent: true)
-                try? await Task.sleep(nanoseconds: 30_000_000)
+                await self.performGitRefresh(for: entry, includeAPI: false, silent: true)
+                await Task.yield()
             }
             self.backgroundRefreshTask = nil
         }
@@ -736,10 +736,9 @@ final class AppStore: ObservableObject {
         let entries = libraryRefreshOrder()
         Task {
             for entry in entries {
-                refreshGitInfo(for: entry, includeAPI: false)
-                try? await Task.sleep(nanoseconds: 30_000_000)
+                await performGitRefresh(for: entry, includeAPI: false, silent: false)
+                await Task.yield()
             }
-            try? await Task.sleep(nanoseconds: 400_000_000)
             isRefreshingAllGit = false
             showToast(localization.text("filter.refresh.done"))
         }
@@ -1071,8 +1070,11 @@ final class AppStore: ObservableObject {
             copy.selectedEntryID = id
             self.data = copy
             self.schedulePersist()
-            if let id, let entry = self.data.entries.first(where: { $0.id == id }) {
-                self.refreshGitInfo(for: entry)
+            if let id, let entry = self.data.entries.first(where: { $0.id == id }),
+               self.gitInfoCache[id] == nil {
+                // Only inspect when we have nothing cached; otherwise the
+                // background refresh keeps it current without a per-click scan.
+                self.refreshGitInfo(for: entry, silent: true)
             }
         }
     }
@@ -2050,6 +2052,16 @@ final class AppStore: ObservableObject {
     /// `silent` skips the per-row syncing state so background refreshes stay
     /// invisible.
     func refreshGitInfo(for entry: PathEntry, includeAPI: Bool = false, silent: Bool = false) {
+        Task { await performGitRefresh(for: entry, includeAPI: includeAPI, silent: silent) }
+    }
+
+    /// Core refresh. Kept as an `async` method so background callers can run it
+    /// one repository at a time instead of spawning a subprocess storm.
+    private func performGitRefresh(
+        for entry: PathEntry,
+        includeAPI: Bool,
+        silent: Bool
+    ) async {
         guard !entry.path.isEmpty, entry.exists else {
             gitInfoCache[entry.id] = nil
             return
@@ -2065,48 +2077,53 @@ final class AppStore: ObservableObject {
         let hosts = data.settings.gitHosts
         // Capture cached host links so a local-only refresh preserves API status.
         let cachedLinks = gitInfoCache[id]?.hostLinks ?? []
+        let previous = gitInfoCache[id]
         if !silent {
-            var pending = gitInfoCache[id] ?? GitInfo()
+            var pending = previous ?? GitInfo()
             pending.isSyncing = true
             gitInfoCache[id] = pending
         }
 
-        Task {
-            let local = await Task.detached(priority: .utility) {
-                GitService.inspect(at: path)
-            }.value
+        let local = await Task.detached(priority: .utility) {
+            GitService.inspect(at: path)
+        }.value
 
-            var info = GitInfo(
-                isRepository: local.isRepository,
-                branch: local.branch,
-                status: local.status,
-                remote: local.remote,
-                lastCommit: local.lastCommit,
-                lastCommitHash: local.lastCommitHash,
-                lastCommitSubject: local.lastCommitSubject,
-                lastCommitDate: local.lastCommitDate,
-                dirtyCount: local.dirtyCount,
-                lastLocalSync: Date(),
-                isSyncing: includeAPI
-            )
-            info.tags = local.tags.map(\.name)
-            info.latestTagDate = local.tags.first?.date
-            info.createdDate = local.createdDate
+        var info = GitInfo(
+            isRepository: local.isRepository,
+            branch: local.branch,
+            status: local.status,
+            remote: local.remote,
+            lastCommit: local.lastCommit,
+            lastCommitHash: local.lastCommitHash,
+            lastCommitSubject: local.lastCommitSubject,
+            lastCommitDate: local.lastCommitDate,
+            dirtyCount: local.dirtyCount,
+            lastLocalSync: Date(),
+            isSyncing: includeAPI
+        )
+        info.tags = local.tags.map(\.name)
+        info.latestTagDate = local.tags.first?.date
+        info.createdDate = local.createdDate
 
-            // Provider badge from origin (GitHub vs Gitea/Forgejo vs other).
-            if let parsed = GitService.parseRemoteURL(local.remote) {
-                if let matched = GitService.matchGitHost(remoteURL: local.remote, hosts: hosts) {
-                    info.provider = matched.kind == .forgejo ? .forgejo : .gitea
-                } else {
-                    info.provider = parsed.provider
-                }
+        // Provider badge from origin (GitHub vs Gitea/Forgejo vs other).
+        if let parsed = GitService.parseRemoteURL(local.remote) {
+            if let matched = GitService.matchGitHost(remoteURL: local.remote, hosts: hosts) {
+                info.provider = matched.kind == .forgejo ? .forgejo : .gitea
             } else {
-                info.provider = .none
+                info.provider = parsed.provider
             }
+        } else {
+            info.provider = .none
+        }
 
-            // Scan ALL remotes — each host-matching one becomes a HostLink so
-            // the card shows per-remote status and push targets them independently.
-            if local.isRepository {
+        if local.isRepository {
+            if silent {
+                // Background refreshes reuse cached remotes instead of spawning
+                // another git process per repo.
+                info.hostLinks = cachedLinks
+            } else {
+                // Scan ALL remotes — each host-matching one becomes a HostLink so
+                // the card shows per-remote status and push targets them independently.
                 var links: [HostLink] = []
                 for remote in GitService.allRemotes(at: path) {
                     guard let matched = GitService.matchGitHost(remoteURL: remote.url, hosts: hosts)
@@ -2132,26 +2149,51 @@ final class AppStore: ObservableObject {
                     links.append(link)
                 }
                 info.hostLinks = links
-                // Surface the first host remote URL when origin is absent.
-                if (info.remote == nil || info.remote?.isEmpty == true),
-                   let firstLink = links.first
-                {
-                    info.remote = firstLink.remoteURL
-                }
             }
-
-            gitInfoCache[id] = info
-
-            if includeAPI {
-                await syncRemoteAPIStatus(entryID: id)
-            } else {
-                var done = gitInfoCache[id] ?? info
-                done.isSyncing = false
-                gitInfoCache[id] = done
+            // Surface the first host remote URL when origin is absent.
+            if (info.remote == nil || info.remote?.isEmpty == true),
+               let firstLink = info.hostLinks.first
+            {
+                info.remote = firstLink.remoteURL
             }
-
-            scheduleGitCachePersist()
         }
+
+        // During a silent background refresh, skip the @Published write when
+        // nothing display-relevant changed. This avoids re-diffing the whole
+        // list (and stuttering drags) for repos that didn't change.
+        if silent, let previous, Self.displayEqual(previous, info) {
+            return
+        }
+
+        gitInfoCache[id] = info
+
+        if includeAPI {
+            await syncRemoteAPIStatus(entryID: id)
+        } else {
+            var done = gitInfoCache[id] ?? info
+            done.isSyncing = false
+            gitInfoCache[id] = done
+        }
+
+        scheduleGitCachePersist()
+    }
+
+    /// Whether two snapshots look identical in the list/detail UI, ignoring
+    /// timestamps and transient flags.
+    private static func displayEqual(_ a: GitInfo, _ b: GitInfo) -> Bool {
+        a.isRepository == b.isRepository
+            && a.branch == b.branch
+            && a.status == b.status
+            && a.remote == b.remote
+            && a.lastCommit == b.lastCommit
+            && a.lastCommitHash == b.lastCommitHash
+            && a.lastCommitSubject == b.lastCommitSubject
+            && a.lastCommitDate == b.lastCommitDate
+            && a.dirtyCount == b.dirtyCount
+            && a.tags == b.tags
+            && a.latestTagDate == b.latestTagDate
+            && a.createdDate == b.createdDate
+            && a.provider == b.provider
     }
 
     /// Refresh all library paths (local git). API only when `includeAPI`.

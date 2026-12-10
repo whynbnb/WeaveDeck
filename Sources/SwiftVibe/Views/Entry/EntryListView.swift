@@ -26,9 +26,12 @@ struct EntryListView: View {
     }
 
     var body: some View {
+        // Compute the filtered/sorted list once per render instead of several
+        // times (body + filter bar + list), which keeps dragging smooth.
+        let entries = store.filteredEntries
         VStack(spacing: 0) {
-            filterBar
-            if store.filteredEntries.isEmpty {
+            filterBar(count: entries.count)
+            if entries.isEmpty {
                 EmptyStateView(
                     systemImage: hasActiveQuery
                         ? "line.3.horizontal.decrease.circle"
@@ -44,7 +47,7 @@ struct EntryListView: View {
                         : nil
                 )
             } else {
-                entryList
+                entryList(entries)
             }
         }
         .onChange(of: store.entryFilter) {
@@ -81,12 +84,12 @@ struct EntryListView: View {
         }
     }
 
-    private var entryList: some View {
+    private func entryList(_ entries: [PathEntry]) -> some View {
         List(selection: Binding<UUID?>(
             get: { store.data.selectedEntryID },
             set: { store.selectEntry($0) }
         )) {
-            ForEach(store.filteredEntries) { entry in
+            ForEach(entries) { entry in
                 rowView(entry)
             }
         }
@@ -98,11 +101,11 @@ struct EntryListView: View {
     }
 
     /// Compact filter bar above the list: active scope + advanced filters/sort.
-    private var filterBar: some View {
+    private func filterBar(count: Int) -> some View {
         HStack(spacing: 8) {
             scopeLabel
 
-            Text("\(store.filteredEntries.count)")
+            Text("\(count)")
                 .font(.caption2.weight(.medium))
                 .monospacedDigit()
                 .foregroundStyle(.tertiary)
@@ -469,9 +472,9 @@ private struct EntryRow: View {
         .padding(.vertical, 4)
         .contentShape(Rectangle())
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.12)) {
-                isHovering = hovering
-            }
+            // No implicit animation here: animating every row's hover while
+            // dragging/scrolling across the list caused stutter.
+            isHovering = hovering
         }
         .simultaneousGesture(TapGesture(count: 2).onEnded { onOpen() })
     }
