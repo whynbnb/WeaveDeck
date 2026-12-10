@@ -309,6 +309,23 @@ final class LocalizationStore: ObservableObject {
             ],
             "scan.rescan": ["en": "Rescan…", "zh-Hans": "重新扫描…"],
             "scan.remove": ["en": "Remove Directory", "zh-Hans": "移除目录"],
+            "scan.excluded": ["en": "Excluded", "zh-Hans": "已排除"],
+            "scan.excluded.count": [
+                "en": "Excluded {n} project(s)",
+                "zh-Hans": "已排除 {n} 个项目"
+            ],
+            "scan.excluded.one": [
+                "en": "Excluded from this directory — it won't be re-added on rescan",
+                "zh-Hans": "已从此目录排除，重新扫描不会再添加"
+            ],
+            "action.exclude.from.folder": [
+                "en": "Exclude from Directory",
+                "zh-Hans": "从此目录排除"
+            ],
+            "scan.exclude.projects.hint": [
+                "en": "Uncheck a project to exclude it from the library; a rescan won't add it back.",
+                "zh-Hans": "取消勾选即从库中排除该项目，重新扫描不会再添加。"
+            ],
             "scan.switch": [
                 "en": "Add as directory…",
                 "zh-Hans": "改用「添加目录」…"

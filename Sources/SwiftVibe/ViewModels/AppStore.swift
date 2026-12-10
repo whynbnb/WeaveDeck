@@ -982,7 +982,8 @@ final class AppStore: ObservableObject {
         name: String,
         path: String,
         depth: Int,
-        excludes: [String]
+        excludes: [String],
+        excludedPaths: [String]? = nil
     ) -> UUID? {
         let expanded = (path as NSString).expandingTildeInPath
         var isDir: ObjCBool = false
@@ -1002,6 +1003,12 @@ final class AppStore: ObservableObject {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .filter { seen.insert($0.lowercased()).inserted }
+        let newExcludedPaths = excludedPaths.map { paths in
+            var seenPaths = Set<String>()
+            return paths
+                .map { ($0 as NSString).expandingTildeInPath }
+                .filter { !$0.isEmpty && seenPaths.insert($0).inserted }
+        }
 
         var resultID = id
         mutate { data in
@@ -1014,6 +1021,9 @@ final class AppStore: ObservableObject {
                 data.scanFolders[index].path = expanded
                 data.scanFolders[index].depth = AppSettings.clampScanDepth(depth)
                 data.scanFolders[index].excludeNames = cleanedExcludes
+                if let newExcludedPaths {
+                    data.scanFolders[index].excludedPaths = newExcludedPaths
+                }
                 data.scanFolders[index].lastScannedAt = Date()
                 resultID = data.scanFolders[index].id
             } else {
@@ -1022,6 +1032,7 @@ final class AppStore: ObservableObject {
                     path: expanded,
                     depth: depth,
                     excludeNames: cleanedExcludes,
+                    excludedPaths: newExcludedPaths ?? [],
                     lastScannedAt: Date()
                 )
                 data.scanFolders.append(folder)
@@ -1039,6 +1050,40 @@ final class AppStore: ObservableObject {
         if case .folder(let current) = libraryScope, current == id {
             libraryScope = .all
         }
+    }
+
+    /// Deepest saved scan directory containing `path`, if any.
+    func scanFolder(containingPath path: String) -> ScanFolder? {
+        let target = (path as NSString).expandingTildeInPath
+        return data.scanFolders
+            .filter { folder in
+                let root = (folder.path as NSString).expandingTildeInPath
+                guard !root.isEmpty, root != "/" else { return false }
+                return target == root || target.hasPrefix(root + "/")
+            }
+            .max { ($0.path as NSString).length < ($1.path as NSString).length }
+    }
+
+    /// Remove a project from the library and remember it as excluded for its
+    /// scan directory, so a rescan won't bring it back.
+    func excludeEntryFromScanFolder(_ entry: PathEntry) {
+        guard let folder = scanFolder(containingPath: entry.path) else { return }
+        let path = (entry.path as NSString).expandingTildeInPath
+        mutate { data in
+            if let idx = data.scanFolders.firstIndex(where: { $0.id == folder.id }),
+               !data.scanFolders[idx].excludedPaths.contains(path) {
+                data.scanFolders[idx].excludedPaths.append(path)
+            }
+            data.entries.removeAll { $0.id == entry.id }
+            for idx in data.groups.indices {
+                data.groups[idx].entryIDs.removeAll { $0 == entry.id }
+            }
+            if data.selectedEntryID == entry.id {
+                data.selectedEntryID = data.entries.first?.id
+            }
+        }
+        gitInfoCache[entry.id] = nil
+        showToast(localization.text("scan.excluded.one"))
     }
 
     /// Add scanned repositories, joining the active workspace if any.

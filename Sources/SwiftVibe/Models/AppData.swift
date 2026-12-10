@@ -95,6 +95,9 @@ struct ScanFolder: Identifiable, Codable, Hashable {
     var path: String
     var depth: Int
     var excludeNames: [String]
+    /// Specific repository paths excluded from the library for this directory,
+    /// so a rescan doesn't re-add projects the user hid.
+    var excludedPaths: [String]
     var createdAt: Date
     var lastScannedAt: Date?
 
@@ -104,6 +107,7 @@ struct ScanFolder: Identifiable, Codable, Hashable {
         path: String,
         depth: Int = 1,
         excludeNames: [String] = AppSettings.defaultScanExcludes,
+        excludedPaths: [String] = [],
         createdAt: Date = Date(),
         lastScannedAt: Date? = nil
     ) {
@@ -112,12 +116,13 @@ struct ScanFolder: Identifiable, Codable, Hashable {
         self.path = path
         self.depth = AppSettings.clampScanDepth(depth)
         self.excludeNames = excludeNames
+        self.excludedPaths = excludedPaths
         self.createdAt = createdAt
         self.lastScannedAt = lastScannedAt
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, path, depth, excludeNames, createdAt, lastScannedAt
+        case id, name, path, depth, excludeNames, excludedPaths, createdAt, lastScannedAt
     }
 
     init(from decoder: Decoder) throws {
@@ -128,6 +133,7 @@ struct ScanFolder: Identifiable, Codable, Hashable {
         depth = AppSettings.clampScanDepth(try c.decodeIfPresent(Int.self, forKey: .depth) ?? 1)
         excludeNames = try c.decodeIfPresent([String].self, forKey: .excludeNames)
             ?? AppSettings.defaultScanExcludes
+        excludedPaths = try c.decodeIfPresent([String].self, forKey: .excludedPaths) ?? []
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         lastScannedAt = try c.decodeIfPresent(Date.self, forKey: .lastScannedAt)
     }

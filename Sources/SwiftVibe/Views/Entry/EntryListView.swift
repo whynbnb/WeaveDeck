@@ -423,6 +423,17 @@ struct EntryListView: View {
                 )
             }
         }
+        if store.scanFolder(containingPath: entry.path) != nil {
+            Divider()
+            Button {
+                store.excludeEntryFromScanFolder(entry)
+            } label: {
+                Label(
+                    store.localization.text("action.exclude.from.folder"),
+                    systemImage: "eye.slash"
+                )
+            }
+        }
         Divider()
         Button(store.localization.text("action.edit")) {
             editor = .edit(entry)

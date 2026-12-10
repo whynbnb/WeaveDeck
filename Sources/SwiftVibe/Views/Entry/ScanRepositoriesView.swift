@@ -15,6 +15,7 @@ struct ScanRepositoriesView: View {
     @State private var excludeText: String
     @State private var results: [GitRepoScanner.Repo] = []
     @State private var selected: Set<String> = []
+    @State private var excludedPaths: Set<String> = []
     @State private var isScanning = false
     @State private var hasScanned = false
     @State private var didInitialize = false
@@ -210,38 +211,52 @@ struct ScanRepositoriesView: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 180)
         } else if !results.isEmpty {
-            List {
-                ForEach(results) { repo in
-                    Toggle(isOn: binding(for: repo)) {
-                        HStack(spacing: 8) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(repo.name)
-                                    .font(.body.weight(.medium))
-                                    .lineLimit(1)
-                                Text(repo.displayPath)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                            }
-                            Spacer(minLength: 4)
-                            if isAlreadyAdded(repo.path) {
-                                Text(store.localization.text("scan.already"))
-                                    .font(.caption2.weight(.medium))
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1)
-                                    .background(Color.secondary.opacity(0.15))
-                                    .clipShape(Capsule())
+            VStack(alignment: .leading, spacing: 6) {
+                List {
+                    ForEach(results) { repo in
+                        Toggle(isOn: binding(for: repo)) {
+                            HStack(spacing: 8) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(repo.name)
+                                        .font(.body.weight(.medium))
+                                        .lineLimit(1)
+                                    Text(repo.displayPath)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                }
+                                Spacer(minLength: 4)
+                                if isAlreadyAdded(repo.path) {
+                                    Text(store.localization.text("scan.already"))
+                                        .font(.caption2.weight(.medium))
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(Color.secondary.opacity(0.15))
+                                        .clipShape(Capsule())
+                                }
+                                if !selected.contains(repo.path) {
+                                    Text(store.localization.text("scan.excluded"))
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(.orange)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(Color.orange.opacity(0.16))
+                                        .clipShape(Capsule())
+                                }
                             }
                         }
+                        .toggleStyle(.checkbox)
+                        .help(repo.path)
                     }
-                    .toggleStyle(.checkbox)
-                    .disabled(isAlreadyAdded(repo.path))
-                    .help(repo.path)
                 }
+                .listStyle(.inset)
+                .frame(height: 300)
+
+                Text(store.localization.text("scan.exclude.projects.hint"))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
-            .listStyle(.inset)
-            .frame(height: 300)
         } else {
             Text(store.localization.text("scan.needs.path"))
                 .font(.callout)
@@ -260,6 +275,7 @@ struct ScanRepositoriesView: View {
             rootPath = folder.path
             depth = folder.depth
             excludeText = folder.excludeNames.joined(separator: ", ")
+            excludedPaths = Set(folder.excludedPaths.map { ($0 as NSString).expandingTildeInPath })
         } else {
             if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                !trimmedRoot.isEmpty {
@@ -310,7 +326,9 @@ struct ScanRepositoriesView: View {
 
             guard !Task.isCancelled else { return }
             results = found
-            selected = Set(found.map(\.path).filter { !isAlreadyAdded($0) })
+            selected = Set(
+                found.map(\.path).filter { isAlreadyAdded($0) || !excludedPaths.contains($0) }
+            )
             isScanning = false
             hasScanned = true
             store.saveScanSettings(depth: depthValue, excludes: excludes)
@@ -318,7 +336,7 @@ struct ScanRepositoriesView: View {
     }
 
     private func selectAll() {
-        selected = Set(results.map(\.path).filter { !isAlreadyAdded($0) })
+        selected = Set(results.map(\.path))
     }
 
     private func binding(for repo: GitRepoScanner.Repo) -> Binding<Bool> {
@@ -341,19 +359,40 @@ struct ScanRepositoriesView: View {
     private func save() {
         let path = trimmedRoot
         guard !path.isEmpty else { return }
+
+        // Compare every discovered repo against the checkbox state so unticking
+        // an already-added project removes it and remembers the exclusion.
+        let discovered = results.map(\.path)
+        var newExcluded = excludedPaths
+        var toAdd: [String] = []
+        var toRemoveIDs: [UUID] = []
+        for repoPath in discovered {
+            if selected.contains(repoPath) {
+                newExcluded.remove(repoPath)
+                if !isAlreadyAdded(repoPath) { toAdd.append(repoPath) }
+            } else {
+                newExcluded.insert(repoPath)
+                if let entry = store.data.entries.first(where: { $0.path == repoPath }) {
+                    toRemoveIDs.append(entry.id)
+                }
+            }
+        }
+
         guard let folderID = store.saveScanFolder(
             id: request.folderID,
             name: name,
             path: path,
             depth: depth,
-            excludes: excludeList
+            excludes: excludeList,
+            excludedPaths: Array(newExcluded)
         ) else {
             return
         }
 
-        let paths = selectedPaths
+        let removedCount = toRemoveIDs.count
+        for id in toRemoveIDs { store.deleteEntry(id) }
         store.saveScanSettings(depth: depth, excludes: excludeList)
-        let added = store.addDiscoveredRepos(paths)
+        let added = store.addDiscoveredRepos(toAdd)
         store.setMainContentMode(.library)
         store.setLibraryScope(.folder(folderID))
 
@@ -361,6 +400,11 @@ struct ScanRepositoriesView: View {
             store.showToast(
                 store.localization.text("drop.added")
                     .replacingOccurrences(of: "{n}", with: "\(added)")
+            )
+        } else if removedCount > 0 {
+            store.showToast(
+                store.localization.text("scan.excluded.count")
+                    .replacingOccurrences(of: "{n}", with: "\(removedCount)")
             )
         } else {
             store.showToast(store.localization.text("scan.folder.saved"))
