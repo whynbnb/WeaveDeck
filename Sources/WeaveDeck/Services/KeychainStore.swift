@@ -6,21 +6,13 @@ import Security
 /// Primary: Application Support file (0600) — reliable with ad-hoc Debug signing.
 /// Optional: Keychain (best-effort; ignored when corrupted / auth UI would hang).
 enum KeychainStore {
-    private static let service = "me.whynbnb.SwiftVibe.git-host-token.v2"
-    /// Previous bundle identifiers, kept so existing tokens migrate forward.
-    private static let legacyServices = [
-        "com.swiftvibe.app.git-host-token.v2",
-        "com.swiftvibe.app.git-host-token"
-    ]
+    private static let service = "me.whynbnb.WeaveDeck.git-host-token.v2"
 
     private nonisolated(unsafe) static var memory: [String: String] = [:]
     private static let lock = NSLock()
 
     private static var fileURL: URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("SwiftVibe", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("git-host-tokens.json")
+        AppPaths.appSupportDirectory.appendingPathComponent("git-host-tokens.json")
     }
 
     @discardableResult
@@ -61,19 +53,10 @@ enum KeychainStore {
             return fromFile
         }
 
-        // 2) New Keychain namespace (non-blocking UI)
+        // 2) Keychain namespace (non-blocking UI)
         if let fromKC = loadKeychain(account: key, service: service, allowUI: false), !fromKC.isEmpty {
             _ = saveToken(fromKC, hostID: hostID) // migrate into file
             return fromKC
-        }
-
-        // 3) Legacy Keychain namespaces (one-shot migrate; fail closed if it would prompt)
-        for legacyService in legacyServices {
-            if let legacy = loadKeychain(account: key, service: legacyService, allowUI: false),
-               !legacy.isEmpty {
-                _ = saveToken(legacy, hostID: hostID)
-                return legacy
-            }
         }
 
         return nil
@@ -95,9 +78,6 @@ enum KeychainStore {
         _ = writeFile(map)
 
         deleteKeychain(account: key, service: service)
-        for legacyService in legacyServices {
-            deleteKeychain(account: key, service: legacyService)
-        }
     }
 
     // MARK: - File

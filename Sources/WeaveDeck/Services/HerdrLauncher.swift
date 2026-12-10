@@ -205,10 +205,7 @@ enum HerdrLauncher {
 
     private static func focusLog(_ message: String) {
         // Same place as appdata — known writable.
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("SwiftVibe")
-        guard let dir else { return }
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = AppPaths.appSupportDirectory
         let file = dir.appendingPathComponent("herdr-focus.log")
         let line = "[\(Date())] \(message)\n"
         guard let data = line.data(using: .utf8) else { return }
@@ -504,7 +501,7 @@ enum HerdrLauncher {
         let collapsed = String(cleaned)
             .replacingOccurrences(of: "-+", with: "-", options: .regularExpression)
             .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
-        return collapsed.isEmpty ? "swiftvibe" : String(collapsed.prefix(48))
+        return collapsed.isEmpty ? "weavedeck" : String(collapsed.prefix(48))
     }
 
     private static func shellEscape(_ value: String) -> String {

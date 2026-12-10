@@ -2,14 +2,14 @@ import AppKit
 import SwiftUI
 
 @main
-struct SwiftVibeApp: App {
+struct WeaveDeckApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     /// Same store instance as AppDelegate (status item + UI share state).
     private var store: AppStore { appDelegate.store }
 
     var body: some Scene {
-        Window("SwiftVibe", id: WindowManager.mainWindowID) {
+        Window("WeaveDeck", id: WindowManager.mainWindowID) {
             MainWindowView()
                 .environmentObject(store)
                 .environmentObject(store.localization)

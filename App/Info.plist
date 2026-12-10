@@ -5,17 +5,17 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>SwiftVibe</string>
+	<string>WeaveDeck</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
-	<string>me.whynbnb.SwiftVibe</string>
+	<string>me.whynbnb.WeaveDeck</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>SwiftVibe</string>
+	<string>WeaveDeck</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -36,11 +36,11 @@
 		<true/>
 	</dict>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>SwiftVibe needs Apple Events to open projects in Terminal and iTerm.</string>
+	<string>WeaveDeck needs Apple Events to open projects in Terminal and iTerm.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>SwiftVibe connects to Gitea/Forgejo on your local network to manage repositories.</string>
+	<string>WeaveDeck connects to Gitea/Forgejo on your local network to manage repositories.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

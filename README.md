@@ -1,4 +1,4 @@
-# SwiftVibe
+# WeaveDeck
 
 macOS 路径管理工具（Swift / SwiftUI）
 
@@ -26,15 +26,15 @@ macOS 路径管理工具（Swift / SwiftUI）
 
 ```bash
 xcodegen generate
-open SwiftVibe.xcodeproj
+open WeaveDeck.xcodeproj
 ```
 
 命令行构建：
 
 ```bash
 xcodegen generate
-xcodebuild -scheme SwiftVibe -configuration Debug build
-open DerivedData/Build/Products/Debug/SwiftVibe.app
+xcodebuild -scheme WeaveDeck -configuration Debug build
+open DerivedData/Build/Products/Debug/WeaveDeck.app
 ```
 
 ## 运行（SPM 开发）
@@ -48,20 +48,20 @@ open DerivedData/Build/Products/Debug/SwiftVibe.app
 ./scripts/run-spm-app.sh release
 ```
 
-脚本会 `swift build`，把产物包成 `SwiftVibe.app` 再 `open`。
+脚本会 `swift build`，把产物包成 `WeaveDeck.app` 再 `open`。
 
 ## 数据存储
 
 ```
-~/Library/Application Support/SwiftVibe/appdata.json
+~/Library/Application Support/WeaveDeck/appdata.json
 ```
 
 ## 结构
 
 ```
 App/Info.plist
-project.yml                 # XcodeGen → SwiftVibe.xcodeproj
-Sources/SwiftVibe/
+project.yml                 # XcodeGen → WeaveDeck.xcodeproj
+Sources/WeaveDeck/
 ├── App/
 ├── Models/
 ├── Services/

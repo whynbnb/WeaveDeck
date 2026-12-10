@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Build SwiftVibe with SPM, wrap it as a minimal .app, then launch.
+# Build WeaveDeck with SPM, wrap it as a minimal .app, then launch.
 # Bare `swift run` binaries often mis-place NSStatusItem on modern macOS;
 # packaging as .app matches the Xcode/runtime behavior more closely.
 set -euo pipefail
@@ -8,8 +8,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 CONFIG="${1:-debug}"
-PRODUCT="SwiftVibe"
-BUNDLE_ID="me.whynbnb.SwiftVibe"
+PRODUCT="WeaveDeck"
+BUNDLE_ID="me.whynbnb.WeaveDeck"
 
 case "$CONFIG" in
   debug|Debug)
@@ -56,7 +56,7 @@ chmod +x "$MACOS_DIR/$PRODUCT"
 
 # App icon (rounded 1024 artwork -> .icns). Copied to the bundle root so
 # CFBundleIconFile can find it.
-ICON_SRC="$ROOT/Sources/SwiftVibe/Resources/AppIcon.icns"
+ICON_SRC="$ROOT/Sources/WeaveDeck/Resources/AppIcon.icns"
 if [[ -f "$ICON_SRC" ]]; then
   cp "$ICON_SRC" "$RES_DIR/AppIcon.icns"
 fi
@@ -65,19 +65,19 @@ fi
 /usr/bin/plutil -convert xml1 -o "$PLIST_DST" -- - <<EOF
 {
   "CFBundleDevelopmentRegion": "en",
-  "CFBundleDisplayName": "SwiftVibe",
+  "CFBundleDisplayName": "WeaveDeck",
   "CFBundleExecutable": "$PRODUCT",
   "CFBundleIdentifier": "$BUNDLE_ID",
   "CFBundleIconFile": "AppIcon",
   "CFBundleInfoDictionaryVersion": "6.0",
-  "CFBundleName": "SwiftVibe",
+  "CFBundleName": "WeaveDeck",
   "CFBundlePackageType": "APPL",
   "CFBundleShortVersionString": "1.0.0",
   "CFBundleVersion": "1",
   "LSApplicationCategoryType": "public.app-category.developer-tools",
   "LSMinimumSystemVersion": "15.0",
   "LSUIElement": false,
-  "NSAppleEventsUsageDescription": "SwiftVibe needs Apple Events to open projects in Terminal and iTerm.",
+  "NSAppleEventsUsageDescription": "WeaveDeck needs Apple Events to open projects in Terminal and iTerm.",
   "NSHighResolutionCapable": true,
   "NSPrincipalClass": "NSApplication"
 }
@@ -92,7 +92,7 @@ echo "==> launch"
 # Replace any running instance so the freshly built binary is what launches
 # (`open -n` previously spawned extra copies and `open` alone could activate
 # a stale one).
-osascript -e 'tell application "SwiftVibe" to quit' >/dev/null 2>&1 || true
+osascript -e 'tell application "WeaveDeck" to quit' >/dev/null 2>&1 || true
 pkill -f "$PRODUCT.app/Contents/MacOS/$PRODUCT" 2>/dev/null || true
 sleep 1
 exec open "$APP_DIR"

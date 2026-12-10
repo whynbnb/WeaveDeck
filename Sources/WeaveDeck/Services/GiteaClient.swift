@@ -346,7 +346,7 @@ enum GiteaClient {
                     return "Connection timed out"
                 case .notConnectedToInternet, .networkConnectionLost:
                     // macOS often mislabels LAN/ATS/local-network-permission failures as "offline".
-                    return "Network error (code \(err.errorCode)) — for LAN HTTP: allow Local Network for SwiftVibe in System Settings → Privacy, and rebuild after ATS update"
+                    return "Network error (code \(err.errorCode)) — for LAN HTTP: allow Local Network for WeaveDeck in System Settings → Privacy, and rebuild after ATS update"
                 case .appTransportSecurityRequiresSecureConnection:
                     return "HTTP blocked by App Transport Security — rebuild app with NSAllowsArbitraryLoads / local networking"
                 case .secureConnectionFailed:

@@ -2,18 +2,18 @@
 import PackageDescription
 
 let package = Package(
-    name: "SwiftVibe",
+    name: "WeaveDeck",
     defaultLocalization: "en",
     platforms: [
         .macOS(.v15)
     ],
     products: [
-        .executable(name: "SwiftVibe", targets: ["SwiftVibe"])
+        .executable(name: "WeaveDeck", targets: ["WeaveDeck"])
     ],
     targets: [
         .executableTarget(
-            name: "SwiftVibe",
-            path: "Sources/SwiftVibe",
+            name: "WeaveDeck",
+            path: "Sources/WeaveDeck",
             resources: [
                 .process("Resources")
             ],

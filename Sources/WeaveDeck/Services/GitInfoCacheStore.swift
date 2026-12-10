@@ -26,12 +26,7 @@ struct CachedGitInfo: Codable, Sendable {
 /// survives entries being re-added with new IDs.
 enum GitInfoCacheStore {
     private static var fileURL: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let dir = base.appendingPathComponent("SwiftVibe", isDirectory: true)
-        if !FileManager.default.fileExists(atPath: dir.path) {
-            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        }
-        return dir.appendingPathComponent("git-info-cache.json")
+        AppPaths.appSupportDirectory.appendingPathComponent("git-info-cache.json")
     }
 
     static func load() -> [String: CachedGitInfo] {

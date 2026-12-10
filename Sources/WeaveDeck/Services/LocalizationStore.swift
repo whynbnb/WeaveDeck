@@ -7,7 +7,7 @@ final class LocalizationStore: ObservableObject {
 
     func text(_ key: String) -> String {
         let table: [String: [String: String]] = [
-            "app.name": ["en": "SwiftVibe", "zh-Hans": "SwiftVibe"],
+            "app.name": ["en": "WeaveDeck", "zh-Hans": "WeaveDeck"],
             "app.subtitle": [
                 "en": "Path Manager",
                 "zh-Hans": "路径管理"

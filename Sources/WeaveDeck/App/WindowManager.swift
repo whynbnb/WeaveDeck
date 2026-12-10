@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 extension Notification.Name {
-    static let showMainWindow = Notification.Name("SwiftVibe.showMainWindow")
+    static let showMainWindow = Notification.Name("WeaveDeck.showMainWindow")
 }
 
 @MainActor

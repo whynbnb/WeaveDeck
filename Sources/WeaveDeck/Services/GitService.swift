@@ -256,7 +256,7 @@ enum GitService {
         let err = stderrBox.string()
         let combined = err.trimmingCharacters(in: .whitespacesAndNewlines)
         let remoteURL = GitService.remoteURL(at: path, name: remoteName)
-        NSLog("[SwiftVibe] git push path=\(path) remote=\(remoteName) branch=\(branchName) url=\(remoteURL ?? "?") exit=\(process.terminationStatus) timedOut=\(timedOut) stderr=\(combined)")
+        NSLog("[WeaveDeck] git push path=\(path) remote=\(remoteName) branch=\(branchName) url=\(remoteURL ?? "?") exit=\(process.terminationStatus) timedOut=\(timedOut) stderr=\(combined)")
 
         if timedOut {
             return PushResult(ok: false, message: "git push timed out (\(Int(timeout))s)\n\(combined)")

@@ -1,0 +1,592 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		06A446D1086D801F03583E22 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F68332260E41469FBA70D979 /* AppSettings.swift */; };
+		06BE1AF3CC68D89D3CFDF5EF /* GiteaClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 483115034B6D2F1B44DDAB68 /* GiteaClient.swift */; };
+		0735DEF203903C6EEB545472 /* WindowSizeFixer.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD505AD74DCE0C36239B3CA9 /* WindowSizeFixer.swift */; };
+		0D8FF48CBE7BBCE679106891 /* TerminalScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26A4123C532C1FCC60663C7A /* TerminalScanner.swift */; };
+		1123B6309CF375464B25D9BE /* TagEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5100D6AF67C2A02BBCE454CA /* TagEditorView.swift */; };
+		178A8012DC83F8186684A229 /* AppData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5E5D604DEFAD27DED2D85D9 /* AppData.swift */; };
+		183C463E9EA8418A65DDA607 /* IconActionButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09152EB66AC454F19362BE10 /* IconActionButton.swift */; };
+		259311C7F1A9671C58E937D0 /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230FC03B99EA11F189BD0254 /* AppStore.swift */; };
+		28B128110A1B56A4ACBD4299 /* GitInfoCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F08A81C7ABFCFA89ECE5976C /* GitInfoCacheStore.swift */; };
+		2DEB4DF8EF7C750B718FE130 /* EntryListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB7DC422DB06A5AC963DABC3 /* EntryListView.swift */; };
+		37F9793B68DFDDB36BE37E2B /* GitHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74B2EC243329819A72A7183A /* GitHost.swift */; };
+		3B00FE2311565460BFBA0420 /* PushConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE489A25C582442DC2CDA851 /* PushConsoleView.swift */; };
+		3E8AF840EB47ED9A322D80A5 /* CreateRemoteRepoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44B6AC533D17701A8D185EBE /* CreateRemoteRepoView.swift */; };
+		3F93F3B360E77D1279A81A0A /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83D6BE741E536F02B8B2FC8B /* KeychainStore.swift */; };
+		46330923B3085F2F74E376FF /* EditorScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 736BD66AD197229D24E4A6E2 /* EditorScanner.swift */; };
+		4BC51E81A3EE882C75AEC14D /* PathEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A85DBB3DBE73011AF155349 /* PathEntry.swift */; };
+		4D8726A6F613B3DC1E9B6C6C /* ProjectIconTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC64BF176FDB688440F2B169 /* ProjectIconTile.swift */; };
+		58E57CE84BD89A9E4422C091 /* EmptyStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0102C10B287314004FB3EDF7 /* EmptyStateView.swift */; };
+		5EFB284E920FFBA7EB57D0BB /* LocalizationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8991B052C5261D123D4838B4 /* LocalizationStore.swift */; };
+		761E2A47D966DAF02DA996E1 /* GitManagementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20AB3DA9400E1A5E19199F38 /* GitManagementView.swift */; };
+		84C6CBA586F9D67504C0D1C2 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = 3A5A29A85C9A84BD328684E5 /* AppIcon.icns */; };
+		8583BA5CBCE1871E733CE145 /* TerminalLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6CB981F4F9F7557D78FD0AE /* TerminalLauncher.swift */; };
+		8B364ABE3CFD533FA611BE21 /* SortOptionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9D580CE55E8FBFC51C00B80 /* SortOptionsView.swift */; };
+		8CD4EAA94371A95042B208D6 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9CE495595F63971236FAD0 /* MainWindowView.swift */; };
+		8FBACEC2C3AD491F5D52D4B9 /* GitRepoScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0869C6012EFD606AF9FAC0 /* GitRepoScanner.swift */; };
+		9445DBE7930F86ABC382D3CB /* AppPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 465F591E7BFA376563AD171B /* AppPaths.swift */; };
+		A0732F3E54B9724217F50533 /* WindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32BC69413F176313E545330D /* WindowManager.swift */; };
+		A082FF30594C2A83F50AD452 /* StatusItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CED71AB28D754238249105DB /* StatusItemController.swift */; };
+		A67FC551116CD9345CD060AF /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 920B33199F6AAB9C8F57BDF3 /* MenuBarView.swift */; };
+		A69D50EB843AF37F2E281A74 /* HerdrLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF35A55F8BBDC222495082CB /* HerdrLauncher.swift */; };
+		B739CD26FE5D6F61BEFC14C7 /* WeaveDeckApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE3EA9CAA622BEAAC8ECE3F6 /* WeaveDeckApp.swift */; };
+		BD560C050E760B671AEE9373 /* AdvancedFilterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D23851DD33C4BDB13D593E4E /* AdvancedFilterView.swift */; };
+		BFB747F566F16BFDC8EC06C4 /* ToastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40791E7DC4303535B8885719 /* ToastView.swift */; };
+		C12B99BEDEF69735D375860C /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C69D73BEA18C9B0DBC75BF5 /* AppDelegate.swift */; };
+		C595E2A5BBF0236A1B9D0DDC /* ScanRepositoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DD9AD859342B5D7217C0D7F /* ScanRepositoriesView.swift */; };
+		CBA02442FB285B9767846078 /* EntryEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D640878C310CF7DBDE97998 /* EntryEditorView.swift */; };
+		D546F05CC7227832B37E7396 /* EntryDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA51C87BF3D184C294E0DB89 /* EntryDetailView.swift */; };
+		D7DB4BA5147E04B2D0765A82 /* EditorApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11FEB9E83ADA1DCA5BAE4252 /* EditorApp.swift */; };
+		E686864DDC40F9EA57A36B58 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB39BE34889EDDE82134042A /* SettingsView.swift */; };
+		E71B7C181E8A99B450E7CE29 /* TerminalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 053CF2C1016283B6C5FFB7E1 /* TerminalApp.swift */; };
+		E947A7628B5ADAB331814BB2 /* GitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6563D56B0351EA9802A4A62 /* GitService.swift */; };
+		EB2D1F12F26011C82065883B /* PersistenceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDF1D8D36BA072E0529BD048 /* PersistenceService.swift */; };
+		F279BF21D2108AF8CD78C95C /* EditorLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14FF44BC82066D9201FF8B20 /* EditorLauncher.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0102C10B287314004FB3EDF7 /* EmptyStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyStateView.swift; sourceTree = "<group>"; };
+		053CF2C1016283B6C5FFB7E1 /* TerminalApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalApp.swift; sourceTree = "<group>"; };
+		09152EB66AC454F19362BE10 /* IconActionButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconActionButton.swift; sourceTree = "<group>"; };
+		11FEB9E83ADA1DCA5BAE4252 /* EditorApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorApp.swift; sourceTree = "<group>"; };
+		14FF44BC82066D9201FF8B20 /* EditorLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorLauncher.swift; sourceTree = "<group>"; };
+		1F02F8EAEA3529CA9A4FC210 /* WeaveDeck.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WeaveDeck.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		20AB3DA9400E1A5E19199F38 /* GitManagementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitManagementView.swift; sourceTree = "<group>"; };
+		230FC03B99EA11F189BD0254 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
+		26A4123C532C1FCC60663C7A /* TerminalScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalScanner.swift; sourceTree = "<group>"; };
+		2A85DBB3DBE73011AF155349 /* PathEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PathEntry.swift; sourceTree = "<group>"; };
+		2C69D73BEA18C9B0DBC75BF5 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		32BC69413F176313E545330D /* WindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowManager.swift; sourceTree = "<group>"; };
+		3A5A29A85C9A84BD328684E5 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
+		40791E7DC4303535B8885719 /* ToastView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToastView.swift; sourceTree = "<group>"; };
+		44B6AC533D17701A8D185EBE /* CreateRemoteRepoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateRemoteRepoView.swift; sourceTree = "<group>"; };
+		465F591E7BFA376563AD171B /* AppPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPaths.swift; sourceTree = "<group>"; };
+		483115034B6D2F1B44DDAB68 /* GiteaClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GiteaClient.swift; sourceTree = "<group>"; };
+		5100D6AF67C2A02BBCE454CA /* TagEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagEditorView.swift; sourceTree = "<group>"; };
+		736BD66AD197229D24E4A6E2 /* EditorScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorScanner.swift; sourceTree = "<group>"; };
+		74B2EC243329819A72A7183A /* GitHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHost.swift; sourceTree = "<group>"; };
+		7D640878C310CF7DBDE97998 /* EntryEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryEditorView.swift; sourceTree = "<group>"; };
+		83D6BE741E536F02B8B2FC8B /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		8991B052C5261D123D4838B4 /* LocalizationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationStore.swift; sourceTree = "<group>"; };
+		920B33199F6AAB9C8F57BDF3 /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
+		9DD9AD859342B5D7217C0D7F /* ScanRepositoriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanRepositoriesView.swift; sourceTree = "<group>"; };
+		A5E5D604DEFAD27DED2D85D9 /* AppData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppData.swift; sourceTree = "<group>"; };
+		A6563D56B0351EA9802A4A62 /* GitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitService.swift; sourceTree = "<group>"; };
+		BA51C87BF3D184C294E0DB89 /* EntryDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryDetailView.swift; sourceTree = "<group>"; };
+		BA9CE495595F63971236FAD0 /* MainWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowView.swift; sourceTree = "<group>"; };
+		BC64BF176FDB688440F2B169 /* ProjectIconTile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectIconTile.swift; sourceTree = "<group>"; };
+		BE3EA9CAA622BEAAC8ECE3F6 /* WeaveDeckApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeaveDeckApp.swift; sourceTree = "<group>"; };
+		BF35A55F8BBDC222495082CB /* HerdrLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HerdrLauncher.swift; sourceTree = "<group>"; };
+		CB39BE34889EDDE82134042A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		CED71AB28D754238249105DB /* StatusItemController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusItemController.swift; sourceTree = "<group>"; };
+		D23851DD33C4BDB13D593E4E /* AdvancedFilterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdvancedFilterView.swift; sourceTree = "<group>"; };
+		EE489A25C582442DC2CDA851 /* PushConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushConsoleView.swift; sourceTree = "<group>"; };
+		F08A81C7ABFCFA89ECE5976C /* GitInfoCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitInfoCacheStore.swift; sourceTree = "<group>"; };
+		F68332260E41469FBA70D979 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		F6CB981F4F9F7557D78FD0AE /* TerminalLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalLauncher.swift; sourceTree = "<group>"; };
+		F9D580CE55E8FBFC51C00B80 /* SortOptionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SortOptionsView.swift; sourceTree = "<group>"; };
+		FA0869C6012EFD606AF9FAC0 /* GitRepoScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitRepoScanner.swift; sourceTree = "<group>"; };
+		FB7DC422DB06A5AC963DABC3 /* EntryListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryListView.swift; sourceTree = "<group>"; };
+		FD505AD74DCE0C36239B3CA9 /* WindowSizeFixer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowSizeFixer.swift; sourceTree = "<group>"; };
+		FDF1D8D36BA072E0529BD048 /* PersistenceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistenceService.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0992E32149E5FA8CB895797F /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				A5E5D604DEFAD27DED2D85D9 /* AppData.swift */,
+				F68332260E41469FBA70D979 /* AppSettings.swift */,
+				11FEB9E83ADA1DCA5BAE4252 /* EditorApp.swift */,
+				74B2EC243329819A72A7183A /* GitHost.swift */,
+				2A85DBB3DBE73011AF155349 /* PathEntry.swift */,
+				053CF2C1016283B6C5FFB7E1 /* TerminalApp.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		1C62F10790203739A7387355 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				E2BC4F5F68C8A9DC8D7E7C46 /* WeaveDeck */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		1E98D4BCF341BF70BE6478E6 = {
+			isa = PBXGroup;
+			children = (
+				1C62F10790203739A7387355 /* Sources */,
+				59FD315DE64A8C7E60A2D530 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		265C3FB8C85916A6B54C84C0 /* Main */ = {
+			isa = PBXGroup;
+			children = (
+				BA9CE495595F63971236FAD0 /* MainWindowView.swift */,
+			);
+			path = Main;
+			sourceTree = "<group>";
+		};
+		3D2A4C52403A1AB60562F84D /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				230FC03B99EA11F189BD0254 /* AppStore.swift */,
+			);
+			path = ViewModels;
+			sourceTree = "<group>";
+		};
+		467BEB6467D5970E34722A41 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				E8F288A3C0E0CAD220C77F81 /* Components */,
+				9F1E62AFBAEB2E057945D33B /* Entry */,
+				5B07BB324F400526EC167F63 /* Git */,
+				265C3FB8C85916A6B54C84C0 /* Main */,
+				5D937682D538AD1708D5E464 /* MenuBar */,
+				7D26D63C9F6353C92AC2CF5C /* Settings */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		59FD315DE64A8C7E60A2D530 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				1F02F8EAEA3529CA9A4FC210 /* WeaveDeck.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		5B07BB324F400526EC167F63 /* Git */ = {
+			isa = PBXGroup;
+			children = (
+				20AB3DA9400E1A5E19199F38 /* GitManagementView.swift */,
+				EE489A25C582442DC2CDA851 /* PushConsoleView.swift */,
+			);
+			path = Git;
+			sourceTree = "<group>";
+		};
+		5D937682D538AD1708D5E464 /* MenuBar */ = {
+			isa = PBXGroup;
+			children = (
+				920B33199F6AAB9C8F57BDF3 /* MenuBarView.swift */,
+			);
+			path = MenuBar;
+			sourceTree = "<group>";
+		};
+		7D26D63C9F6353C92AC2CF5C /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				CB39BE34889EDDE82134042A /* SettingsView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		9F1E62AFBAEB2E057945D33B /* Entry */ = {
+			isa = PBXGroup;
+			children = (
+				D23851DD33C4BDB13D593E4E /* AdvancedFilterView.swift */,
+				44B6AC533D17701A8D185EBE /* CreateRemoteRepoView.swift */,
+				BA51C87BF3D184C294E0DB89 /* EntryDetailView.swift */,
+				7D640878C310CF7DBDE97998 /* EntryEditorView.swift */,
+				FB7DC422DB06A5AC963DABC3 /* EntryListView.swift */,
+				9DD9AD859342B5D7217C0D7F /* ScanRepositoriesView.swift */,
+				F9D580CE55E8FBFC51C00B80 /* SortOptionsView.swift */,
+			);
+			path = Entry;
+			sourceTree = "<group>";
+		};
+		BE4F4F5AC13E25BBCDD3C386 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				2C69D73BEA18C9B0DBC75BF5 /* AppDelegate.swift */,
+				CED71AB28D754238249105DB /* StatusItemController.swift */,
+				BE3EA9CAA622BEAAC8ECE3F6 /* WeaveDeckApp.swift */,
+				32BC69413F176313E545330D /* WindowManager.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		CA85700194F2C4ECB0DC6560 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				3A5A29A85C9A84BD328684E5 /* AppIcon.icns */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		D8E2D79CA7C51A7B064ED365 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				465F591E7BFA376563AD171B /* AppPaths.swift */,
+				14FF44BC82066D9201FF8B20 /* EditorLauncher.swift */,
+				736BD66AD197229D24E4A6E2 /* EditorScanner.swift */,
+				483115034B6D2F1B44DDAB68 /* GiteaClient.swift */,
+				F08A81C7ABFCFA89ECE5976C /* GitInfoCacheStore.swift */,
+				FA0869C6012EFD606AF9FAC0 /* GitRepoScanner.swift */,
+				A6563D56B0351EA9802A4A62 /* GitService.swift */,
+				BF35A55F8BBDC222495082CB /* HerdrLauncher.swift */,
+				83D6BE741E536F02B8B2FC8B /* KeychainStore.swift */,
+				8991B052C5261D123D4838B4 /* LocalizationStore.swift */,
+				FDF1D8D36BA072E0529BD048 /* PersistenceService.swift */,
+				F6CB981F4F9F7557D78FD0AE /* TerminalLauncher.swift */,
+				26A4123C532C1FCC60663C7A /* TerminalScanner.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		E2BC4F5F68C8A9DC8D7E7C46 /* WeaveDeck */ = {
+			isa = PBXGroup;
+			children = (
+				BE4F4F5AC13E25BBCDD3C386 /* App */,
+				0992E32149E5FA8CB895797F /* Models */,
+				CA85700194F2C4ECB0DC6560 /* Resources */,
+				D8E2D79CA7C51A7B064ED365 /* Services */,
+				3D2A4C52403A1AB60562F84D /* ViewModels */,
+				467BEB6467D5970E34722A41 /* Views */,
+			);
+			path = WeaveDeck;
+			sourceTree = "<group>";
+		};
+		E8F288A3C0E0CAD220C77F81 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				0102C10B287314004FB3EDF7 /* EmptyStateView.swift */,
+				09152EB66AC454F19362BE10 /* IconActionButton.swift */,
+				BC64BF176FDB688440F2B169 /* ProjectIconTile.swift */,
+				5100D6AF67C2A02BBCE454CA /* TagEditorView.swift */,
+				40791E7DC4303535B8885719 /* ToastView.swift */,
+				FD505AD74DCE0C36239B3CA9 /* WindowSizeFixer.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B5B2F5F78E7F181CEB640ACC /* WeaveDeck */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F74625E6FF61E10C7AD86C01 /* Build configuration list for PBXNativeTarget "WeaveDeck" */;
+			buildPhases = (
+				2EA6B67BDEB7E4D93DC0F843 /* Sources */,
+				E5CB429EF53B86298C2801AA /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WeaveDeck;
+			packageProductDependencies = (
+			);
+			productName = WeaveDeck;
+			productReference = 1F02F8EAEA3529CA9A4FC210 /* WeaveDeck.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		58C498FCB95ACC142A3D4DBC /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					B5B2F5F78E7F181CEB640ACC = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 4C4ED4AD4E2415F2A92DF942 /* Build configuration list for PBXProject "WeaveDeck" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 1E98D4BCF341BF70BE6478E6;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 59FD315DE64A8C7E60A2D530 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B5B2F5F78E7F181CEB640ACC /* WeaveDeck */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E5CB429EF53B86298C2801AA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				84C6CBA586F9D67504C0D1C2 /* AppIcon.icns in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2EA6B67BDEB7E4D93DC0F843 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BD560C050E760B671AEE9373 /* AdvancedFilterView.swift in Sources */,
+				178A8012DC83F8186684A229 /* AppData.swift in Sources */,
+				C12B99BEDEF69735D375860C /* AppDelegate.swift in Sources */,
+				9445DBE7930F86ABC382D3CB /* AppPaths.swift in Sources */,
+				06A446D1086D801F03583E22 /* AppSettings.swift in Sources */,
+				259311C7F1A9671C58E937D0 /* AppStore.swift in Sources */,
+				3E8AF840EB47ED9A322D80A5 /* CreateRemoteRepoView.swift in Sources */,
+				D7DB4BA5147E04B2D0765A82 /* EditorApp.swift in Sources */,
+				F279BF21D2108AF8CD78C95C /* EditorLauncher.swift in Sources */,
+				46330923B3085F2F74E376FF /* EditorScanner.swift in Sources */,
+				58E57CE84BD89A9E4422C091 /* EmptyStateView.swift in Sources */,
+				D546F05CC7227832B37E7396 /* EntryDetailView.swift in Sources */,
+				CBA02442FB285B9767846078 /* EntryEditorView.swift in Sources */,
+				2DEB4DF8EF7C750B718FE130 /* EntryListView.swift in Sources */,
+				37F9793B68DFDDB36BE37E2B /* GitHost.swift in Sources */,
+				28B128110A1B56A4ACBD4299 /* GitInfoCacheStore.swift in Sources */,
+				761E2A47D966DAF02DA996E1 /* GitManagementView.swift in Sources */,
+				8FBACEC2C3AD491F5D52D4B9 /* GitRepoScanner.swift in Sources */,
+				E947A7628B5ADAB331814BB2 /* GitService.swift in Sources */,
+				06BE1AF3CC68D89D3CFDF5EF /* GiteaClient.swift in Sources */,
+				A69D50EB843AF37F2E281A74 /* HerdrLauncher.swift in Sources */,
+				183C463E9EA8418A65DDA607 /* IconActionButton.swift in Sources */,
+				3F93F3B360E77D1279A81A0A /* KeychainStore.swift in Sources */,
+				5EFB284E920FFBA7EB57D0BB /* LocalizationStore.swift in Sources */,
+				8CD4EAA94371A95042B208D6 /* MainWindowView.swift in Sources */,
+				A67FC551116CD9345CD060AF /* MenuBarView.swift in Sources */,
+				4BC51E81A3EE882C75AEC14D /* PathEntry.swift in Sources */,
+				EB2D1F12F26011C82065883B /* PersistenceService.swift in Sources */,
+				4D8726A6F613B3DC1E9B6C6C /* ProjectIconTile.swift in Sources */,
+				3B00FE2311565460BFBA0420 /* PushConsoleView.swift in Sources */,
+				C595E2A5BBF0236A1B9D0DDC /* ScanRepositoriesView.swift in Sources */,
+				E686864DDC40F9EA57A36B58 /* SettingsView.swift in Sources */,
+				8B364ABE3CFD533FA611BE21 /* SortOptionsView.swift in Sources */,
+				A082FF30594C2A83F50AD452 /* StatusItemController.swift in Sources */,
+				1123B6309CF375464B25D9BE /* TagEditorView.swift in Sources */,
+				E71B7C181E8A99B450E7CE29 /* TerminalApp.swift in Sources */,
+				8583BA5CBCE1871E733CE145 /* TerminalLauncher.swift in Sources */,
+				0D8FF48CBE7BBCE679106891 /* TerminalScanner.swift in Sources */,
+				BFB747F566F16BFDC8EC06C4 /* ToastView.swift in Sources */,
+				B739CD26FE5D6F61BEFC14C7 /* WeaveDeckApp.swift in Sources */,
+				A0732F3E54B9724217F50533 /* WindowManager.swift in Sources */,
+				0735DEF203903C6EEB545472 /* WindowSizeFixer.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0F0F62DB8AE1406CC8CDA1C2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/WeaveDeck.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.WeaveDeck;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited)";
+			};
+			name = Debug;
+		};
+		3BD43ED5FDF0421CD5BCF36A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = WeaveDeck;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		688A7AB7D88EE90B3A51F560 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/WeaveDeck.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.WeaveDeck;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited)";
+			};
+			name = Release;
+		};
+		EB9C5AB43E2A63DEF96C8431 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = WeaveDeck;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4C4ED4AD4E2415F2A92DF942 /* Build configuration list for PBXProject "WeaveDeck" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3BD43ED5FDF0421CD5BCF36A /* Debug */,
+				EB9C5AB43E2A63DEF96C8431 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F74625E6FF61E10C7AD86C01 /* Build configuration list for PBXNativeTarget "WeaveDeck" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0F0F62DB8AE1406CC8CDA1C2 /* Debug */,
+				688A7AB7D88EE90B3A51F560 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 58C498FCB95ACC142A3D4DBC /* Project object */;
+}

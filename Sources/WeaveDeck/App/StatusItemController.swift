@@ -48,7 +48,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         statusItem?.length = 22
         let image = NSImage(
             systemSymbolName: "sparkles.rectangle.stack.fill",
-            accessibilityDescription: "SwiftVibe"
+            accessibilityDescription: "WeaveDeck"
         )
         image?.isTemplate = true
         image?.size = NSSize(width: 16, height: 16)
@@ -72,19 +72,19 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             button.imagePosition = .imageOnly
         }
         guard let store, store.isHerdrActive else {
-            button.toolTip = "SwiftVibe"
+            button.toolTip = "WeaveDeck"
             return
         }
         let cache = store.herdrSessionCache
         if cache.anyRunning {
             let names = cache.runningSessions.map(\.name)
             if names.isEmpty {
-                button.toolTip = "SwiftVibe - herdr running"
+                button.toolTip = "WeaveDeck - herdr running"
             } else {
-                button.toolTip = "SwiftVibe - herdr: \(names.joined(separator: ", "))"
+                button.toolTip = "WeaveDeck - herdr: \(names.joined(separator: ", "))"
             }
         } else {
-            button.toolTip = "SwiftVibe - herdr idle"
+            button.toolTip = "WeaveDeck - herdr idle"
         }
     }
 
