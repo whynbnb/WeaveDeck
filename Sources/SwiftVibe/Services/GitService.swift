@@ -25,7 +25,7 @@ struct GitTagSummary: Equatable, Identifiable {
 }
 
 /// Inferred hosting provider from origin URL (local git only for GitHub).
-enum GitRemoteProvider: String, Equatable {
+enum GitRemoteProvider: String, Equatable, Codable {
     case none
     case github
     case gitea

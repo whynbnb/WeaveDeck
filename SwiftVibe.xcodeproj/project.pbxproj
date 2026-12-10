@@ -12,6 +12,7 @@
 		1E8C29C431865725A4B7FF21 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64ED67111D9EDE7B56B01424 /* SettingsView.swift */; };
 		2033796B3FB948680C4505D2 /* ScanRepositoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CC39631A82AA4DDD4175298 /* ScanRepositoriesView.swift */; };
 		20857ED21E089D47BF16164D /* EmptyStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D90A71A83B74269832C961FB /* EmptyStateView.swift */; };
+		2453C29535CB600DDA1F72F9 /* GitInfoCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EFCD4C41A828551A2D5E3AE /* GitInfoCacheStore.swift */; };
 		2909B1C5536525321D6CC7AC /* GitHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 184F6376DE4D89744A831E74 /* GitHost.swift */; };
 		38218D3506761EC8B976699E /* EntryListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D497400031EB69CEEDE2EA9 /* EntryListView.swift */; };
 		38C0490841A2E98E275C6A21 /* WindowSizeFixer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33FA9F9604776AB9DC8DFD0C /* WindowSizeFixer.swift */; };
@@ -74,6 +75,7 @@
 		6C9D9F4A7C2EC9F431B28956 /* WindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowManager.swift; sourceTree = "<group>"; };
 		6CC39631A82AA4DDD4175298 /* ScanRepositoriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanRepositoriesView.swift; sourceTree = "<group>"; };
 		6E113FFFACC2BCE5B9193D36 /* MainWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowView.swift; sourceTree = "<group>"; };
+		6EFCD4C41A828551A2D5E3AE /* GitInfoCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitInfoCacheStore.swift; sourceTree = "<group>"; };
 		87B05140AA85CB28B8A559A0 /* EntryEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryEditorView.swift; sourceTree = "<group>"; };
 		87DAA598EA3E0CBAF85EBA78 /* AppData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppData.swift; sourceTree = "<group>"; };
 		8A3EDF4BE649F55B192D0226 /* CreateRemoteRepoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateRemoteRepoView.swift; sourceTree = "<group>"; };
@@ -241,6 +243,7 @@
 				4229B0A9DD30EA69A1CF0D79 /* EditorLauncher.swift */,
 				8DC1562F82AE25346CBFE48C /* EditorScanner.swift */,
 				99CE05F8A9B2BB3A6B059812 /* GiteaClient.swift */,
+				6EFCD4C41A828551A2D5E3AE /* GitInfoCacheStore.swift */,
 				15C0F278432ED8C505D9744F /* GitRepoScanner.swift */,
 				ACBB33268E74B05CFBB7C96D /* GitService.swift */,
 				1B95B1723C933D4016849189 /* HerdrLauncher.swift */,
@@ -325,6 +328,7 @@
 				F7CB450BCAA78BA6968B1A18 /* EntryEditorView.swift in Sources */,
 				38218D3506761EC8B976699E /* EntryListView.swift in Sources */,
 				2909B1C5536525321D6CC7AC /* GitHost.swift in Sources */,
+				2453C29535CB600DDA1F72F9 /* GitInfoCacheStore.swift in Sources */,
 				53755351363FCB5D899A474E /* GitManagementView.swift in Sources */,
 				7106073E5676390D655071BF /* GitRepoScanner.swift in Sources */,
 				97F0A7AC1B8A0C5894E2F576 /* GitService.swift in Sources */,

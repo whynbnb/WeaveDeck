@@ -109,11 +109,22 @@ struct EntryListView: View {
 
             Spacer(minLength: 0)
 
-            if store.entryFilter.needsGitInfo && store.isRefreshingAllGit {
+            if store.isRefreshingAllGit {
                 ProgressView()
                     .controlSize(.small)
                     .help(store.localization.text("filter.git.loading"))
             }
+
+            Button {
+                store.forceRefreshLibraryGitInfo()
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .disabled(store.isRefreshingAllGit)
+            .help(store.localization.text("filter.refresh"))
 
             Button {
                 showFilter.toggle()

@@ -153,6 +153,14 @@ final class LocalizationStore: ObservableObject {
                 "en": "Reading git info…",
                 "zh-Hans": "正在读取 Git 信息…"
             ],
+            "filter.refresh": [
+                "en": "Refresh git info",
+                "zh-Hans": "刷新 Git 信息"
+            ],
+            "filter.refresh.done": [
+                "en": "Git info refreshed",
+                "zh-Hans": "Git 信息已刷新"
+            ],
             "empty.filtered": [
                 "en": "No projects match the current filters.",
                 "zh-Hans": "没有符合当前筛选条件的项目。"

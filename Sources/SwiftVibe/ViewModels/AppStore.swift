@@ -214,6 +214,10 @@ final class AppStore: ObservableObject {
     private var queuedScanPath: String?
     /// Whether the one-time library git warm-up has run this session.
     private var didKickLibraryGitRefresh = false
+    /// Debounced writer for the persisted git-info cache.
+    private var gitCachePersistTask: Task<Void, Never>?
+    /// In-flight silent background refresh (front-of-list first).
+    private var backgroundRefreshTask: Task<Void, Never>?
 
     struct ScanRequest: Identifiable, Equatable {
         let id = UUID()
@@ -321,11 +325,63 @@ final class AppStore: ObservableObject {
         let loaded = PersistenceService.load()
         self.data = loaded
         self.entryFilter = loaded.settings.entryFilter
+        // Seed from the on-disk git cache so tags/branches/commit dates appear
+        // immediately, before any background refresh runs.
+        let cached = GitInfoCacheStore.load()
+        if !cached.isEmpty {
+            var seeded: [UUID: GitInfo] = [:]
+            for entry in loaded.entries {
+                if let snapshot = cached[entry.path] {
+                    seeded[entry.id] = Self.gitInfo(from: snapshot)
+                }
+            }
+            self.gitInfoCache = seeded
+        }
         localization.language = loaded.settings.language
         if loaded.settings.herdrEnabled {
             startHerdrPolling()
             refreshHerdrSessions(force: true)
         }
+    }
+
+    // MARK: - Git cache conversion
+
+    private static func gitInfo(from cached: CachedGitInfo) -> GitInfo {
+        GitInfo(
+            isRepository: cached.isRepository,
+            branch: cached.branch,
+            status: cached.status,
+            remote: cached.remote,
+            lastCommit: cached.lastCommit,
+            lastCommitHash: cached.lastCommitHash,
+            lastCommitSubject: cached.lastCommitSubject,
+            lastCommitDate: cached.lastCommitDate,
+            dirtyCount: cached.dirtyCount,
+            tags: cached.tags,
+            latestTagDate: cached.latestTagDate,
+            createdDate: cached.createdDate,
+            provider: cached.provider,
+            lastLocalSync: cached.lastLocalSync
+        )
+    }
+
+    private static func snapshot(from info: GitInfo) -> CachedGitInfo {
+        CachedGitInfo(
+            isRepository: info.isRepository,
+            branch: info.branch,
+            status: info.status,
+            remote: info.remote,
+            lastCommit: info.lastCommit,
+            lastCommitHash: info.lastCommitHash,
+            lastCommitSubject: info.lastCommitSubject,
+            lastCommitDate: info.lastCommitDate,
+            dirtyCount: info.dirtyCount,
+            tags: info.tags,
+            latestTagDate: info.latestTagDate,
+            createdDate: info.createdDate,
+            provider: info.provider,
+            lastLocalSync: info.lastLocalSync
+        )
     }
 
     struct TagCount: Equatable {
@@ -638,15 +694,73 @@ final class AppStore: ObservableObject {
         entryFilter = EntryFilter()
     }
 
-    /// Load local git info once per session so list rows can show each repo's
-    /// latest tag without waiting for a git filter/sort to be selected.
+    /// Kick the one-time, silent background git refresh when the library
+    /// appears. Cached data is already shown; this only updates it.
     func ensureLibraryGitInfoLoaded() {
         guard !didKickLibraryGitRefresh else { return }
         didKickLibraryGitRefresh = true
+        backgroundRefreshGitInfo()
+    }
+
+    /// Entries in display order (front of the list first), followed by any
+    /// entries hidden by the current filter/scope.
+    private func libraryRefreshOrder() -> [PathEntry] {
+        let visible = filteredEntries
+        let visibleIDs = Set(visible.map(\.id))
+        return visible + data.entries.filter { !visibleIDs.contains($0.id) }
+    }
+
+    /// Silent refresh: no spinner, no per-row syncing state, front-of-list
+    /// first so the projects you are looking at update before the rest.
+    func backgroundRefreshGitInfo() {
+        guard !isRefreshingAllGit, backgroundRefreshTask == nil else { return }
+        let entries = libraryRefreshOrder()
+        backgroundRefreshTask = Task { [weak self] in
+            guard let self else { return }
+            for entry in entries {
+                if Task.isCancelled { break }
+                self.refreshGitInfo(for: entry, includeAPI: false, silent: true)
+                try? await Task.sleep(nanoseconds: 30_000_000)
+            }
+            self.backgroundRefreshTask = nil
+        }
+    }
+
+    /// User-triggered full refresh of the visible library (front first), with
+    /// the progress indicator and a completion toast.
+    func forceRefreshLibraryGitInfo() {
         guard !isRefreshingAllGit else { return }
-        let missing = data.entries.contains { gitInfoCache[$0.id] == nil }
-        guard missing else { return }
-        refreshAllGitInfo(includeAPI: false)
+        backgroundRefreshTask?.cancel()
+        backgroundRefreshTask = nil
+        isRefreshingAllGit = true
+        let entries = libraryRefreshOrder()
+        Task {
+            for entry in entries {
+                refreshGitInfo(for: entry, includeAPI: false)
+                try? await Task.sleep(nanoseconds: 30_000_000)
+            }
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            isRefreshingAllGit = false
+            showToast(localization.text("filter.refresh.done"))
+        }
+    }
+
+    /// Persist the git cache (debounced) so tags keep showing next launch.
+    private func scheduleGitCachePersist() {
+        gitCachePersistTask?.cancel()
+        var map: [String: CachedGitInfo] = [:]
+        for entry in data.entries {
+            guard let info = gitInfoCache[entry.id] else { continue }
+            map[entry.path] = Self.snapshot(from: info)
+        }
+        let snapshot = map
+        gitCachePersistTask = Task {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
+            await Task.detached(priority: .utility) {
+                GitInfoCacheStore.save(snapshot)
+            }.value
+        }
     }
 
     /// Most recently added entries (by createdAt); count from settings.recentLimit.
@@ -1933,13 +2047,16 @@ final class AppStore: ObservableObject {
     }
 
     /// Local git inspect for one entry; optionally also hit Gitea/Forgejo API.
-    func refreshGitInfo(for entry: PathEntry, includeAPI: Bool = false) {
+    /// `silent` skips the per-row syncing state so background refreshes stay
+    /// invisible.
+    func refreshGitInfo(for entry: PathEntry, includeAPI: Bool = false, silent: Bool = false) {
         guard !entry.path.isEmpty, entry.exists else {
             gitInfoCache[entry.id] = nil
             return
         }
         guard entry.isGitRepository else {
             gitInfoCache[entry.id] = GitInfo(isRepository: false, lastLocalSync: Date())
+            scheduleGitCachePersist()
             return
         }
 
@@ -1948,9 +2065,11 @@ final class AppStore: ObservableObject {
         let hosts = data.settings.gitHosts
         // Capture cached host links so a local-only refresh preserves API status.
         let cachedLinks = gitInfoCache[id]?.hostLinks ?? []
-        var pending = gitInfoCache[id] ?? GitInfo()
-        pending.isSyncing = true
-        gitInfoCache[id] = pending
+        if !silent {
+            var pending = gitInfoCache[id] ?? GitInfo()
+            pending.isSyncing = true
+            gitInfoCache[id] = pending
+        }
 
         Task {
             let local = await Task.detached(priority: .utility) {
@@ -2030,6 +2149,8 @@ final class AppStore: ObservableObject {
                 done.isSyncing = false
                 gitInfoCache[id] = done
             }
+
+            scheduleGitCachePersist()
         }
     }
 
