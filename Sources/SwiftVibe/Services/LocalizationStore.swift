@@ -320,6 +320,10 @@ final class LocalizationStore: ObservableObject {
                 "en": "Excluded {n} project(s)",
                 "zh-Hans": "已排除 {n} 个项目"
             ],
+            "scan.pruned.count": [
+                "en": "Removed {n} moved project(s)",
+                "zh-Hans": "已清理 {n} 个已移走的项目"
+            ],
             "scan.excluded.one": [
                 "en": "Excluded from this directory — it won't be re-added on rescan",
                 "zh-Hans": "已从此目录排除，重新扫描不会再添加"

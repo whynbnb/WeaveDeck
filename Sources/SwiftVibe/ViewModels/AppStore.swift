@@ -345,6 +345,10 @@ final class AppStore: ObservableObject {
             }
             self.gitInfoCache = seeded
         }
+        // Clean up ghosts left by folders the user moved or deleted inside a
+        // saved scan directory. Done after seeding so the rewritten cache keeps
+        // the info for the entries that remain.
+        pruneMissingEntries()
         localization.language = loaded.settings.language
         if loaded.settings.herdrEnabled {
             startHerdrPolling()
@@ -370,6 +374,9 @@ final class AppStore: ObservableObject {
            Date().timeIntervalSince(last) < 10 {
             return
         }
+        // A folder may have been moved in Finder while we were in the
+        // background; drop the ghost before refreshing the rest.
+        pruneMissingEntries()
         backgroundRefreshGitInfo()
     }
 
@@ -773,6 +780,7 @@ final class AppStore: ObservableObject {
         backgroundRefreshTask?.cancel()
         backgroundRefreshTask = nil
         isRefreshingAllGit = true
+        let pruned = pruneMissingEntries()
         let entries = libraryRefreshOrder()
         Task {
             for entry in entries {
@@ -780,7 +788,13 @@ final class AppStore: ObservableObject {
                 await Task.yield()
             }
             isRefreshingAllGit = false
-            showToast(localization.text("filter.refresh.done"))
+            if pruned > 0 {
+                let removed = localization.text("scan.pruned.count")
+                    .replacingOccurrences(of: "{n}", with: "\(pruned)")
+                showToast(removed + " · " + localization.text("filter.refresh.done"))
+            } else {
+                showToast(localization.text("filter.refresh.done"))
+            }
         }
     }
 
@@ -1096,6 +1110,48 @@ final class AppStore: ObservableObject {
                 return target == root || target.hasPrefix(root + "/")
             }
             .max { ($0.path as NSString).length < ($1.path as NSString).length }
+    }
+
+    /// Drop library entries that live inside a saved scan directory but whose
+    /// folder was moved, renamed or deleted. A scan root that is itself
+    /// unavailable (e.g. an unmounted volume) is skipped so a missing mount
+    /// never wipes the library. Returns how many entries were removed.
+    @discardableResult
+    func pruneMissingEntries() -> Int {
+        let roots = data.scanFolders.compactMap { folder -> String? in
+            let root = (folder.path as NSString).expandingTildeInPath
+            guard !root.isEmpty, root != "/",
+                  FileManager.default.fileExists(atPath: root) else { return nil }
+            return root
+        }
+        guard !roots.isEmpty else { return 0 }
+
+        let stale = data.entries.filter { entry in
+            let path = (entry.path as NSString).expandingTildeInPath
+            guard !path.isEmpty else { return false }
+            guard roots.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) else {
+                return false
+            }
+            return !FileManager.default.fileExists(atPath: path)
+        }
+        guard !stale.isEmpty else { return 0 }
+
+        let ids = Set(stale.map(\.id))
+        mutate { data in
+            data.entries.removeAll { ids.contains($0.id) }
+            for idx in data.groups.indices {
+                data.groups[idx].entryIDs.removeAll { ids.contains($0) }
+            }
+            if let selected = data.selectedEntryID, ids.contains(selected) {
+                data.selectedEntryID = data.entries.first?.id
+            }
+        }
+        for id in ids {
+            gitInfoCache[id] = nil
+            gitInfoCheckedAt[id] = nil
+        }
+        scheduleGitCachePersist()
+        return stale.count
     }
 
     /// Remove a project from the library and remember it as excluded for its

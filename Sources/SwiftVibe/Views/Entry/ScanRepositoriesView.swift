@@ -392,6 +392,9 @@ struct ScanRepositoriesView: View {
         let removedCount = toRemoveIDs.count
         for id in toRemoveIDs { store.deleteEntry(id) }
         store.saveScanSettings(depth: depth, excludes: excludeList)
+        // Folders moved/renamed/deleted since the last scan leave entries
+        // whose paths no longer exist; drop those ghosts on rescan.
+        let prunedCount = store.pruneMissingEntries()
         let added = store.addDiscoveredRepos(toAdd)
         store.setMainContentMode(.library)
         store.setLibraryScope(.folder(folderID))
@@ -405,6 +408,11 @@ struct ScanRepositoriesView: View {
             store.showToast(
                 store.localization.text("scan.excluded.count")
                     .replacingOccurrences(of: "{n}", with: "\(removedCount)")
+            )
+        } else if prunedCount > 0 {
+            store.showToast(
+                store.localization.text("scan.pruned.count")
+                    .replacingOccurrences(of: "{n}", with: "\(prunedCount)")
             )
         } else {
             store.showToast(store.localization.text("scan.folder.saved"))
