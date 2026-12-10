@@ -218,6 +218,11 @@ final class AppStore: ObservableObject {
     private var gitCachePersistTask: Task<Void, Never>?
     /// In-flight silent background refresh (front-of-list first).
     private var backgroundRefreshTask: Task<Void, Never>?
+    /// When the last background refresh started, to throttle app-activation runs.
+    private var lastBackgroundRefreshAt: Date?
+    /// When each entry was last inspected (in-memory, for selection throttling).
+    private var gitInfoCheckedAt: [UUID: Date] = [:]
+    private var activationObserver: NSObjectProtocol?
 
     struct ScanRequest: Identifiable, Equatable {
         let id = UUID()
@@ -345,6 +350,27 @@ final class AppStore: ObservableObject {
             startHerdrPolling()
             refreshHerdrSessions(force: true)
         }
+        // Refresh cached git info when the app comes back to the foreground so
+        // dirty/commit state doesn't sit stale after editing or committing in
+        // another app.
+        activationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.refreshOnActivation()
+            }
+        }
+    }
+
+    private func refreshOnActivation() {
+        guard !isRefreshingAllGit, backgroundRefreshTask == nil else { return }
+        if let last = lastBackgroundRefreshAt,
+           Date().timeIntervalSince(last) < 10 {
+            return
+        }
+        backgroundRefreshGitInfo()
     }
 
     // MARK: - Git cache conversion
@@ -727,6 +753,7 @@ final class AppStore: ObservableObject {
     /// first so the projects you are looking at update before the rest.
     func backgroundRefreshGitInfo() {
         guard !isRefreshingAllGit, backgroundRefreshTask == nil else { return }
+        lastBackgroundRefreshAt = Date()
         let entries = libraryRefreshOrder()
         backgroundRefreshTask = Task { [weak self] in
             guard let self else { return }
@@ -1129,12 +1156,19 @@ final class AppStore: ObservableObject {
             self.data = copy
             self.schedulePersist()
             if let id, let entry = self.data.entries.first(where: { $0.id == id }),
-               self.gitInfoCache[id] == nil {
-                // Only inspect when we have nothing cached; otherwise the
-                // background refresh keeps it current without a per-click scan.
+               self.shouldRefreshSelection(id) {
+                // Refresh the focused project if its info is missing or stale.
                 self.refreshGitInfo(for: entry, silent: true)
             }
         }
+    }
+
+    /// Selection refresh is throttled so rapid clicks don't spawn a git process
+    /// per click.
+    private func shouldRefreshSelection(_ id: UUID) -> Bool {
+        guard gitInfoCache[id] != nil else { return true }
+        guard let checked = gitInfoCheckedAt[id] else { return true }
+        return Date().timeIntervalSince(checked) > 20
     }
 
     /// Add a library entry. Only git working trees are accepted.
@@ -2136,6 +2170,7 @@ final class AppStore: ObservableObject {
         // Capture cached host links so a local-only refresh preserves API status.
         let cachedLinks = gitInfoCache[id]?.hostLinks ?? []
         let previous = gitInfoCache[id]
+        defer { gitInfoCheckedAt[id] = Date() }
         if !silent {
             var pending = previous ?? GitInfo()
             pending.isSyncing = true
